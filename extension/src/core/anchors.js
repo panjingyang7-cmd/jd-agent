@@ -180,7 +180,8 @@ export async function extractAnchors({ settings, jd, resume, signal }) {
     const supportedFlag = isObject && row.supported === true
     const evidence = isObject ? cleanText(row.evidence, 160) : ''
     const termInResume = hasResumeSupport(term, resumeLower)
-    const claimed = supportedFlag && (termInResume || evidenceMatchesResume(evidence, resumeLower))
+    // 引用到简历中的一句话，不代表掌握了另一项技术；同时核对具体词/已知同义词与原文证据。
+    const claimed = supportedFlag && termInResume && evidenceMatchesResume(evidence, resumeLower)
     if (claimed) {
       supported.push(term)
       const terms = cleanAliases(isObject ? row.aliases : undefined, term)

@@ -2,10 +2,15 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <title>AI 应用开发工程师 - BOSS 直聘（本地模拟页）</title>
+    <title>JD Agent · 虚构数据操作演示</title>
     <style>
       body { margin: 0; background: #f2f5f6; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; color: #1f2733; }
-      .top { height: 56px; background: #00a6a7; }
+      .top { padding: 20px 32px; background: #00696b; color: white; }
+      .top strong { font-size: 21px; }
+      .top p { margin: 6px 0 12px; line-height: 1.6; font-size: 14px; }
+      .top button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 7px; background: white; color: #00595b; font-weight: bold; cursor: pointer; }
+      .top a { color: white; margin-left: 16px; }
+      #demoStep { display: block; margin-top: 10px; font-size: 14px; }
       .page { max-width: 960px; margin: 24px auto 120px; display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; }
       .panel { background: #fff; border-radius: 10px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,.05); }
       .job-banner .name { font-size: 24px; margin: 0 0 8px; }
@@ -19,7 +24,13 @@
     </style>
   </head>
   <body>
-    <div class="top"></div>
+    <div class="top">
+      <strong>JD Agent · 本地操作演示</strong>
+      <p>虚构简历与职位 · 固定模拟回复 · 无需 Key，不调用真实模型。不代表实际生成质量、速度或费用。</p>
+      <button id="loadDemo" type="button">载入虚构示例（仅替换此模拟页的数据）</button>
+      <a href="https://github.com/panjingyang7-cmd/jd-agent/releases/latest">下载真实扩展</a>
+      <span id="demoStep" role="status">从这里开始：载入示例 → 读取页面 → 生成 → 核对 → 填入聊天框（不发送）</span>
+    </div>
     <div class="page">
       <section class="panel">
         <div class="job-banner">
@@ -48,5 +59,6 @@
     <script>window.__JD_EXT_BASE__ = '/'</script>
     <script src="/src/platform.js"></script>
     <script src="/src/content.js"></script>
+    <script type="module" src="/dev/demo.js"></script>
   </body>
 </html>

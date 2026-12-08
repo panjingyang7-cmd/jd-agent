@@ -2,9 +2,15 @@
 
 Turn your resume and a job description into editable, fact-grounded recruiter greetings in Chinese.
 
-[中文说明](README.md) · [Privacy](PRIVACY.md) · [Contributing](CONTRIBUTING.md)
+[Download extension](https://github.com/panjingyang7-cmd/jd-agent/releases/latest) · [中文说明](README.md) · [Privacy](PRIVACY.md) · [Contributing](CONTRIBUTING.md)
 
 A Chrome / Edge extension for BOSS Zhipin, with an additional DeepSeek Harness (DSH) plugin. Bring your own OpenAI-compatible model endpoint. No backend deployment required.
+
+![Fictional-data walkthrough with fixed mock replies](docs/assets/demo.gif)
+
+This 30-second step-by-step screenshot animation shows the real local preview, fictional resumes and jobs, and fixed mock replies. It is not a measurement of model quality, latency or cost. [Reproduce it](docs/DEMO.md).
+
+Maintained by [panjingyang7-cmd](https://github.com/panjingyang7-cmd). The initial implementation was developed with DeepSeek assistance; tests and limitations are documented publicly.
 
 ## Features
 
@@ -16,9 +22,9 @@ A Chrome / Edge extension for BOSS Zhipin, with an additional DeepSeek Harness (
 
 ## Install
 
-1. Download and extract the repository source ZIP.
+1. Download `jd-agent-extension-VERSION.zip` from the [latest release](https://github.com/panjingyang7-cmd/jd-agent/releases/latest) and extract it.
 2. Open `chrome://extensions` or `edge://extensions` and enable Developer mode.
-3. Choose **Load unpacked** and select the `extension/` folder.
+3. Choose **Load unpacked** and select the folder directly containing `manifest.json`. For a source ZIP, select its `extension/` subfolder.
 4. Refresh a BOSS Zhipin page and click **JD** in the bottom right.
 5. Configure your endpoint, API key and model ID. Add your resume and a job description.
 
@@ -29,14 +35,20 @@ Chrome / Edge 116+ required. Screenshot transcription requires a vision model. M
 Node.js 22+, no npm dependencies:
 
 ```sh
-node dev/serve.mjs
+npm run demo
 # Open http://127.0.0.1:8080/dev/mock-zhipin.html
 npm test
 npm run check
 npm run pack:extension
 ```
 
-The mock endpoint returns fixed sample text, not a live model response. For the DSH plugin, copy `jd-agent/resume.example.md` to `jd-agent/resume.md` and replace the fictional example with your own resume. Never commit that file.
+Click the fictional-sample button on the mock page. No API key is needed. The mock endpoint returns fixed sample text, not a live model response. For the DSH plugin, copy `jd-agent/resume.example.md` to `jd-agent/resume.md` and replace the fictional example with your own resume. Never commit that file.
+
+## Evidence and evaluation
+
+Ten fictional cases cover matched, partly matched and mismatched jobs, including misleading JD instructions. `npm run eval:prepare` lists them without network access. An explicit live comparison runner records single-call and project-pipeline outputs using the same model and writing constraints. Real-model comparisons and human scoring are **not yet completed**. No claim of improved recruiter response rates is made. See the [evaluation protocol](docs/EVALUATION.md).
+
+Offline tests cover authentication errors, empty replies, timeouts, cancellation, rewrite limits, partial failures, resume errors and evidence checks. A separate isolated-browser script validates the mock upload/read/generate/fill flow. These checks do not prove real-site or provider compatibility.
 
 ## Privacy and scope
 

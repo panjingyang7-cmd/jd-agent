@@ -50,7 +50,8 @@ async function requestCompletion({ baseURL, apiKey, model, messages, maxTokens, 
   if (!key && !local) throw new LlmError('还没有填写 API Key，请先在设置里配置')
 
   const controller = new AbortController()
-  const timer = window.setTimeout(() => controller.abort(), timeoutMs || 150000)
+  const effectiveTimeoutMs = timeoutMs || 150000
+  const timer = window.setTimeout(() => controller.abort(), effectiveTimeoutMs)
   const onAbort = () => controller.abort()
   if (signal) {
     if (signal.aborted) controller.abort()
@@ -113,7 +114,7 @@ async function requestCompletion({ baseURL, apiKey, model, messages, maxTokens, 
     if (error instanceof LlmError) throw error
     if (error && error.name === 'AbortError') {
       if (signal && signal.aborted) throw new LlmError('已取消生成')
-      throw new LlmError('请求超时（150 秒），模型可能较慢，请重试或换更快的模型')
+      throw new LlmError(`请求超时（${effectiveTimeoutMs / 1000} 秒），模型可能较慢，请重试或换更快的模型`)
     }
     const message = error && error.message ? error.message : String(error)
     if (/Failed to fetch|NetworkError|Load failed/i.test(message)) {
@@ -241,7 +242,7 @@ export async function listModels({ baseURL, apiKey, signal, timeoutMs = 30000 })
       .sort((a, b) => a.localeCompare(b))
   } catch (error) {
     if (error instanceof LlmError) throw error
-    if (error && error.name === 'AbortError') throw new LlmError('拉取模型列表超时')
+    if (error && error.name === 'AbortError') throw new LlmError(signal?.aborted ? '已取消拉取模型列表' : '拉取模型列表超时')
     throw new LlmError(`拉取模型列表失败：${error && error.message ? error.message : String(error)}`)
   } finally {
     window.clearTimeout(timer)

@@ -1,0 +1,12 @@
+{
+  "mode": "mock",
+  "fictional": true,
+  "modelCalls": "local fixed replies only",
+  "steps": 5,
+  "checks": [
+    "resume upload",
+    "read JD",
+    "generate three versions",
+    "fill without sending"
+  ]
+}

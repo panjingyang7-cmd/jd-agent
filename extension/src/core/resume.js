@@ -172,15 +172,17 @@ export async function parseResumeFile(file) {
 
 /** 从简历文本里猜一个姓名：取前几行里 2–4 个汉字的独立行。 */
 export function guessName(text) {
+  const inline = String(text || '').match(/(?:姓名|名字)\s*[:：]\s*([\u4e00-\u9fff]{2,4})(?=\s|[，,|｜]|$)/m)
+  if (inline) return inline[1]
+  const headings = new Set(['个人简历', '求职简历', '我的简历', '基本信息', '教育经历', '工作经历', '项目经历', '专业技能', '技能', '简历', '求职意向', '自我评价'])
   const lines = String(text || '')
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean)
     .slice(0, 8)
   for (const line of lines) {
-    const cleaned = line.replace(/^(姓名|名字)\s*[:：]\s*/, '').replace(/\s+/g, '')
-    if (/^[\u4e00-\u9fff]{2,4}$/.test(cleaned)) return cleaned
+    const cleaned = line.replace(/^#{1,6}\s+/, '').trim()
+    if (/^[\u4e00-\u9fff]{2,4}$/.test(cleaned) && !headings.has(cleaned)) return cleaned
   }
-  const inline = String(text || '').match(/(?:姓名|名字)\s*[:：]\s*([\u4e00-\u9fff]{2,4})/)
-  return inline ? inline[1] : ''
+  return ''
 }

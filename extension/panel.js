@@ -760,7 +760,7 @@ async function onGenerate() {
   const startedAt = Date.now()
 
   try {
-    const { variants } = await generateVariants({
+    const { variants, failures } = await generateVariants({
       jd: state.jd,
       style: state.style,
       count: state.variants,
@@ -795,7 +795,9 @@ async function onGenerate() {
     $('results').scrollIntoView({ behavior: 'smooth', block: 'nearest' })
     const seconds = Math.max(1, Math.round((Date.now() - startedAt) / 1000))
     const failed = variants.filter((item) => !item.checksPassed).length
-    if (failed > 0) {
+    if (failures.length > 0) {
+      setStatus(`已生成 ${variants.length} / ${variants.length + failures.length} 个版本；${failures.map(item => `${item.angle}：${item.message}`).join('；')} · ${seconds} 秒`, 'error')
+    } else if (failed > 0) {
       const failedIssues = [...new Set(variants.filter((item) => !item.checksPassed).flatMap((item) => item.issues || []))].slice(0, 2)
       setStatus(
         `已生成 ${variants.length} 个版本（${failed} 个未通过：${failedIssues.join('；') || '请核对'}） · ${seconds} 秒`,

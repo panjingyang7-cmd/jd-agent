@@ -15,7 +15,7 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 const projectRoot = path.resolve(here, '..')
 const extRoot = path.join(projectRoot, 'extension')
 const devRoot = here
-const PORT = Number(process.env.PORT) || 8080
+const PORT = Number(process.env.PORT ?? 8080)
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -40,9 +40,9 @@ const JD_TEXT = `岗位职责：
 3. 对 Agent 安全、人工审批与审计有理解者优先。`
 
 const GREETINGS = {
-  项目深度: `我是张明，华南理工计算机 2026 届，主做大模型应用开发。看到这个岗位要做 Agent 编排与知识库落地，这正好是我投入最深的方向。我在实习中参与过告警研判智能体的开发，用 LangGraph 把研判流程拆成可编排的节点，通过 Function Calling 接入检索与工单工具，并给关键动作加上人工审批和审计记录，让整条链路可以追溯。这段经历让我熟悉了工具调用、结构化输出和检索增强的工程细节，也能独立完成 Python 后端与提示词迭代。希望能有机会和团队一起把这些能力用到真实业务里，把事情做好。`,
-  技术广度: `我是张明，华南理工计算机 2026 届，做大模型应用开发，也熟悉后端工程。这个岗位需要的 Agent 编排、工具调用、RAG 检索和评测我都有实际经验：用 LangGraph 组织多节点工作流，用 Function Calling 接工具并约束结构化输出，用混合检索和重排提升知识库回答质量，也给关键链路补过人工审批与审计。Python 和 FastAPI 是我日常的主力，提示词迭代和效果评测也一直跟着做。希望能有机会加入团队，把这些能力快速用到业务里。`,
-  业务贴合: `我是张明，华南理工计算机 2026 届，主做大模型应用与 Agent 工程。我理解这个岗位要把大模型能力真正落到业务里，既要跑通 Agent 编排和知识库问答，也要让结果可追溯、可审核。我在告警研判智能体项目里做过类似的事：用 LangGraph 编排研判流程，用 Function Calling 接检索和工单工具，并在关键动作前加人工审批和审计记录，保证链路可查。这些经验让我能比较快理解业务约束，也能把工程细节做扎实。期待有机会和团队一起把事情做成。`,
+  项目深度: `我是张明，示例大学计算机 2026 届，主做大模型应用开发。看到这个岗位要做 Agent 编排与知识库落地，这正好是我投入最深的方向。我在实习中参与过告警研判智能体的开发，用 LangGraph 把研判流程拆成可编排的节点，通过 Function Calling 接入检索与工单工具，并给关键动作加上人工审批和审计记录，让整条链路可以追溯。这段经历让我熟悉了工具调用、结构化输出和检索增强的工程细节，也能独立完成 Python 后端与提示词迭代。希望能有机会和团队一起把这些能力用到真实业务里，把事情做好。`,
+  技术广度: `我是张明，示例大学计算机 2026 届，做大模型应用开发，也熟悉后端工程。这个岗位需要的 Agent 编排、工具调用、RAG 检索和评测我都有实际经验：用 LangGraph 组织多节点工作流，用 Function Calling 接工具并约束结构化输出，用混合检索和重排提升知识库回答质量，也给关键链路补过人工审批与审计。Python 和 FastAPI 是我日常的主力，提示词迭代和效果评测也一直跟着做。希望能有机会加入团队，把这些能力快速用到业务里。`,
+  业务贴合: `我是张明，示例大学计算机 2026 届，主做大模型应用与 Agent 工程。我理解这个岗位要把大模型能力真正落到业务里，既要跑通 Agent 编排和知识库问答，也要让结果可追溯、可审核。我在告警研判智能体项目里做过类似的事：用 LangGraph 编排研判流程，用 Function Calling 接检索和工单工具，并在关键动作前加人工审批和审计记录，保证链路可查。这些经验让我能比较快理解业务约束，也能把工程细节做扎实。期待有机会和团队一起把事情做成。`,
 }
 
 function greetingFor(prompt) {
@@ -120,9 +120,9 @@ async function handleChat(req, res) {
             { term: '询价比价', aliases: [], supported: false, evidence: '' },
           ]
         : [
-            { term: 'LangGraph', aliases: [], supported: true, evidence: '简历项目里写了用 LangGraph 编排流程' },
-            { term: 'Function Calling', aliases: ['工具调用'], supported: true, evidence: '简历写了工具调用与结构化输出' },
-            { term: '知识库', aliases: ['知识库问答'], supported: true, evidence: '简历有知识库问答项目' },
+            { term: 'LangGraph', aliases: [], supported: true, evidence: '参与告警研判智能体开发，用 LangGraph 编排研判流程' },
+            { term: 'Function Calling', aliases: ['工具调用'], supported: true, evidence: '通过 Function Calling 接入检索与工单工具' },
+            { term: '知识库', aliases: ['知识库问答'], supported: true, evidence: '参与 RAG 知识库开发、混合检索、重排和错误案例评测' },
             { term: 'Milvus', aliases: [], supported: false, evidence: '' },
           ],
     })
@@ -170,10 +170,11 @@ const server = http.createServer(async (req, res) => {
 
   let pathname = decodeURIComponent(url.pathname)
   if (pathname === '/') pathname = '/dev/mock-zhipin.html'
-  const base = pathname.startsWith('/dev/') ? devRoot : extRoot
-  const relative = pathname.startsWith('/dev/') ? pathname.slice('/dev/'.length) : pathname.replace(/^\/+/, '')
+  const prefix = pathname.startsWith('/examples/') ? '/examples/' : pathname.startsWith('/dev/') ? '/dev/' : '/'
+  const base = prefix === '/examples/' ? path.join(projectRoot, 'examples') : prefix === '/dev/' ? devRoot : extRoot
+  const relative = pathname.slice(prefix.length)
   const filePath = path.resolve(base, relative)
-  if (!filePath.startsWith(base)) {
+  if (path.relative(base, filePath).startsWith('..') || path.isAbsolute(path.relative(base, filePath))) {
     res.writeHead(403)
     res.end('forbidden')
     return
@@ -194,6 +195,6 @@ const server = http.createServer(async (req, res) => {
 })
 
 server.listen(PORT, '127.0.0.1', () => {
-  console.log(`mock server: http://127.0.0.1:${PORT}/dev/mock-zhipin.html`)
-  console.log(`mock api:    http://127.0.0.1:${PORT}/v1`)
+  console.log(`mock server: http://127.0.0.1:${server.address().port}/dev/mock-zhipin.html`)
+  console.log(`mock api:    http://127.0.0.1:${server.address().port}/v1`)
 })

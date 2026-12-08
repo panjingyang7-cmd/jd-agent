@@ -20,7 +20,7 @@ npm run pack:extension
 
 Topics：`browser-extension`, `chrome-extension`, `job-search`, `resume`, `llm`, `openai-compatible`, `dsh-plugin`。
 
-首次发布建议标签 `v1.0.0`。发布前核对默认分支、许可证、ZIP 安装和隐私说明；发布说明应区分真实验证与未验证功能。
+初版标签为 `v1.0.0`；当前优化版本为 `v1.1.0`。发布前核对默认分支、许可证、ZIP 安装和隐私说明；发布说明应区分真实验证与未验证功能。
 
 ## 其他渠道
 

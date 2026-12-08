@@ -123,10 +123,13 @@ export async function generateVariants(options) {
     ),
   )
 
+  const failures = settled.flatMap((item, index) => item.status === 'rejected'
+    ? [{ angle: angles[index]?.id ?? '综合', message: item.reason instanceof Error ? item.reason.message : '生成失败' }]
+    : [])
   const variants = settled.filter((item) => item.status === 'fulfilled').map((item) => item.value)
   if (variants.length === 0) {
     const failure = settled.find((item) => item.status === 'rejected')
     throw failure && failure.reason instanceof Error ? failure.reason : new Error('生成失败，请重试')
   }
-  return { variants, count: angles.length }
+  return { variants, count: angles.length, failures }
 }

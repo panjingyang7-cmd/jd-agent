@@ -1,0 +1,41 @@
+name: 试用反馈 / First-use feedback
+description: 告诉我们你在哪一步卡住、结果需要改什么。请勿提供个人数据。
+title: "[试用反馈] "
+body:
+  - type: markdown
+    attributes:
+      value: "请不要上传真实简历、Key、联系方式或私人聊天记录。所有问题可只描述现象。"
+  - type: input
+    id: browser
+    attributes:
+      label: 浏览器与扩展版本
+      placeholder: Chrome / Edge 版本，JD Agent 版本
+  - type: dropdown
+    id: step
+    attributes:
+      label: 最主要的问题在哪一步？
+      options:
+        - 下载与安装
+        - 配置模型
+        - 上传或解析简历
+        - 输入或读取 JD
+        - 生成与等待
+        - 结果质量与修改
+        - 没有卡住
+    validations:
+      required: true
+  - type: textarea
+    id: detail
+    attributes:
+      label: 发生了什么？你希望怎样？
+      description: 可说明生成内容改了哪些地方，请用虚构或脱敏文本。
+    validations:
+      required: true
+  - type: dropdown
+    id: return
+    attributes:
+      label: 下次还愿意使用吗？
+      options:
+        - 愿意
+        - 修好问题后愿意
+        - 暂时不会

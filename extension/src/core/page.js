@@ -5,8 +5,11 @@ const BODY = '.job-sec-text, .job-detail-section, .job-intro-container, .chat-jo
 const SCOPE = '.job-detail-box, .job-detail-container, .job-detail, .job-intro-container, .chat-job-detail, [role="dialog"], article'
 const TITLE = '.job-banner h1, h1.name, .job-title, .job-name, [data-job-title]'
 const COMPANY = '.job-banner .company-info a, .company-info a, .company-name, .sider-company .name'
-const SKIP_CONTEXT = '#jd-agent-host,[class*="recommend"],[class*="similar"],[class*="related-job"],.job-card-wrapper,.job-card-body,.message-list,.chat-history,.conversation-list,.chat-messages'
-const EXCLUDE = 'script,style,noscript,iframe,textarea,input,select,button,nav,footer,svg,[role="button"],#jd-agent-host,[class*="recommend"],[class*="similar"],[class*="related-job"],.job-card-wrapper,.job-card-body,.message-list,.chat-history'
+// The current detail can itself live inside the site's recommendation workspace.
+// Exclude recommendation lists/cards, never every descendant of a "recommend" ancestor.
+const RECOMMENDATIONS = '.recommend,.recommend-list,.recommend-job-list,.job-recommend-list,.recommend-job-card,.job-recommend-card,.similar-jobs,.related-jobs,aside[class*="recommend"],aside[class*="similar"],aside[class*="related-job"]'
+const SKIP_CONTEXT = '#jd-agent-host,' + RECOMMENDATIONS + ',.job-card-wrapper,.job-card-body,.message-list,.chat-history,.conversation-list,.chat-messages'
+const EXCLUDE = 'script,style,noscript,iframe,textarea,input,select,button,nav,footer,svg,[role="button"],' + SKIP_CONTEXT
 const MAX_SCAN_CHARS = 200000
 const hasJobHeading = text => /岗位职责|工作职责|职位描述|工作内容|任职要求|任职资格|岗位要求|我们希望你|responsibilities|qualifications/i.test(text)
 
@@ -61,7 +64,7 @@ function scopeFor(element) {
 function jobIds(root) {
   const values = new Set()
   for (const node of [root, ...root.querySelectorAll('[data-jobid],[data-job-id],a[href*="/job_detail/"]')]) {
-    if (node !== root && (!isVisible(node) || node.closest('[class*="recommend"],[class*="similar"],[class*="related-job"]'))) continue
+    if (node !== root && (!isVisible(node) || node.closest(SKIP_CONTEXT))) continue
     const id = node.getAttribute('data-jobid') || node.getAttribute('data-job-id') || node.getAttribute('href')?.match(/\/job_detail\/([^/?#.]+)/)?.[1]
     if (id) values.add(id)
   }

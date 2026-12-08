@@ -264,8 +264,13 @@
     if (data.type === 'extract-page') {
       extractPage(data.candidateId).then(function (page) {
         reply({ type: 'page-data', requestId: data.requestId, ok: !!page.jd, page: page, error: page.error })
-      }).catch(function () {
-        reply({ type: 'page-data', requestId: data.requestId, ok: false, error: '页面读取失败，请刷新页面后重试或手动粘贴 JD。' })
+      }).catch(function (error) {
+        var message = error && error.code === 'PAGE_CONTEXT_EXPIRED'
+          ? '扩展已更新，当前页面还在使用旧脚本。请刷新 BOSS 页面后再读取。'
+          : error && error.code === 'PAGE_MODULE_LOAD_FAILED'
+            ? '职位读取模块未能加载。请先重新加载扩展，再刷新 BOSS 页面后重试。'
+            : '职位内容解析失败，请刷新页面后重试或手动粘贴 JD。'
+        reply({ type: 'page-data', requestId: data.requestId, ok: false, error: message })
       })
       return
     }
@@ -335,7 +340,16 @@
   // ---------- 读取当前页面的 JD ----------
 
   async function extractPage(candidateId) {
-    const { extractJobPage } = await import(platform.assetUrl('src/core/page.js'))
+    if (platform.isExtension && !(typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id)) {
+      throw Object.assign(new Error('Extension context expired'), { code: 'PAGE_CONTEXT_EXPIRED' })
+    }
+    var reader
+    try {
+      reader = await import(platform.assetUrl('src/core/page.js'))
+    } catch (error) {
+      throw Object.assign(new Error('Page reader module unavailable'), { code: 'PAGE_MODULE_LOAD_FAILED' })
+    }
+    const { extractJobPage } = reader
     return { ...extractJobPage(document, { candidateId }), isChat: !!findChatEditor() }
   }
 

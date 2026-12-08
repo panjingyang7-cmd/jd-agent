@@ -19,6 +19,7 @@ Maintained by [panjingyang7-cmd](https://github.com/panjingyang7-cmd). The initi
 - Generate one to three drafts from different angles.
 - Check resume evidence, template phrases, length and other writing constraints. Review all AI output before use.
 - Copy or insert a draft into the chat input; you send it yourself.
+- Keep completed drafts across navigation, refresh and browser restarts using extension-local storage; clear them from the panel or settings.
 
 ## Install
 

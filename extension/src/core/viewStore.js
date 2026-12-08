@@ -1,104 +1,78 @@
-/**
- * 面板状态存档：切页面 / 刷新后恢复「正在看的 JD + 上次生成结果」。
- *
- * 优先用 chrome.storage.session（同一浏览器会话内、扩展页面可读，关浏览器自动清空），
- * 每个标签页一个 key；同时存一份 recentView，新标签页里也能看到上次生成记录。
- * 本地预览（http）退回 localStorage。
+/** Panel drafts live in extension-local storage so navigation/restarts cannot discard them.
+ * Read legacy session records once for existing installations; never persist API settings here.
  */
-
-const platform = window.JDPlatform
 const TAB_PREFIX = 'view:'
 const RECENT_KEY = 'recentView'
+const tabId = new URLSearchParams(window.location.search).get('tab') || 'default'
+const currentKey = TAB_PREFIX + tabId
+let pending = Promise.resolve()
 
-const tabKey = (() => {
-  try {
-    const value = new URLSearchParams(window.location.search).get('tab')
-    return value && value.length > 0 ? value : 'default'
-  } catch (error) {
-    return 'default'
-  }
-})()
-
-function sessionArea() {
-  try {
-    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.session) return chrome.storage.session
-  } catch (error) {
-    /* ignore */
-  }
-  return null
+function area(name) {
+  try { return globalThis.chrome?.storage?.[name] || null } catch { return null }
 }
-
-function localKey(key) {
-  return `jdagent.${key}`
-}
-
-function readLocal(key) {
-  try {
-    const raw = window.localStorage.getItem(localKey(key))
-    return raw ? JSON.parse(raw) : null
-  } catch (error) {
-    return null
+function browserLocal() {
+  return {
+    async get(keys) {
+      const list = keys === null ? Array.from({ length: window.localStorage.length }, (_, index) => window.localStorage.key(index)).filter(key => key?.startsWith('jdagent.')).map(key => key.slice(8)) : Array.isArray(keys) ? keys : [keys]
+      const result = {}
+      for (const key of list) {
+        const raw = window.localStorage.getItem(`jdagent.${key}`)
+        if (raw !== null) { try { result[key] = JSON.parse(raw) } catch { /* ignore damaged record */ } }
+      }
+      return result
+    },
+    async set(values) { for (const [key, value] of Object.entries(values)) window.localStorage.setItem(`jdagent.${key}`, JSON.stringify(value)) },
+    async remove(keys) { for (const key of Array.isArray(keys) ? keys : [keys]) window.localStorage.removeItem(`jdagent.${key}`) },
   }
 }
-
-function writeLocal(key, value) {
-  try {
-    window.localStorage.setItem(localKey(key), JSON.stringify(value))
-  } catch (error) {
-    /* ignore */
-  }
+const durable = area('local') || browserLocal()
+function enqueue(operation) {
+  const result = pending.then(operation)
+  pending = result.catch(() => {})
+  return result
+}
+function selectView(records) {
+  const current = records[currentKey], recent = records[RECENT_KEY]
+  if (current?.results?.length) return { view: current, scope: 'tab' }
+  if (recent?.results?.length) return { view: { ...recent, ...(typeof current?.jd === 'string' ? { jd: current.jd } : {}), ...(current?.page ? { page: current.page } : {}) }, scope: 'global' }
+  return current ? { view: current, scope: 'tab' } : null
 }
 
-/** @returns {Promise<{view: object, scope: 'tab'|'global'}|null>} */
 export async function loadSavedView() {
-  const area = sessionArea()
-  if (area) {
-    try {
-      const current = await area.get(TAB_PREFIX + tabKey)
-      if (current && current[TAB_PREFIX + tabKey]) return { view: current[TAB_PREFIX + tabKey], scope: 'tab' }
-      const recent = await area.get(RECENT_KEY)
-      if (recent && recent[RECENT_KEY]) return { view: recent[RECENT_KEY], scope: 'global' }
-      return null
-    } catch (error) {
-      return null
-    }
-  }
-
-  const current = readLocal(TAB_PREFIX + tabKey)
-  if (current) return { view: current, scope: 'tab' }
-  const recent = readLocal(RECENT_KEY)
-  if (recent) return { view: recent, scope: 'global' }
-  return null
-}
-
-export async function saveView(view) {
-  const area = sessionArea()
-  if (area) {
-    try {
-      await area.set({ [TAB_PREFIX + tabKey]: view, [RECENT_KEY]: view })
-    } catch (error) {
-      /* 存储满了就放弃这一份，不影响生成 */
-    }
-    return
-  }
-  writeLocal(TAB_PREFIX + tabKey, view)
-  writeLocal(RECENT_KEY, view)
-}
-
-export async function clearSavedView() {
-  const area = sessionArea()
-  if (area) {
-    try {
-      await area.remove([TAB_PREFIX + tabKey, RECENT_KEY])
-    } catch (error) {
-      /* ignore */
-    }
-    return
-  }
+  await pending
+  const records = await durable.get([currentKey, RECENT_KEY])
+  // An existing durable record also prevents resurrecting cleared legacy drafts.
+  if (records[currentKey] || records[RECENT_KEY]) return selectView(records)
+  const legacy = area('session')
+  if (!legacy) return null
   try {
-    window.localStorage.removeItem(localKey(TAB_PREFIX + tabKey))
-    window.localStorage.removeItem(localKey(RECENT_KEY))
-  } catch (error) {
-    /* ignore */
-  }
+    const old = await legacy.get([currentKey, RECENT_KEY])
+    const restored = selectView(old)
+    if (restored) await durable.set(old)
+    return restored
+  } catch { return null }
+}
+
+/** updateRecent only for newly completed drafts, never for an old tab's input autosave. */
+export function saveView(view, { updateRecent = false } = {}) {
+  const snapshot = JSON.parse(JSON.stringify(view))
+  return enqueue(async () => {
+    try {
+      await durable.set({ [currentKey]: snapshot, ...(updateRecent && snapshot.results?.length ? { [RECENT_KEY]: snapshot } : {}) })
+      return true
+    } catch { return false }
+  })
+}
+
+export function clearSavedView({ all = false } = {}) {
+  return enqueue(async () => {
+    const clear = async (storage) => {
+      const keys = all ? Object.keys(await storage.get(null)).filter(key => key.startsWith(TAB_PREFIX) || key === RECENT_KEY) : [currentKey, RECENT_KEY]
+      await storage.remove(keys)
+    }
+    // Remove session copies as well, or an upgrade could restore a deleted draft.
+    const legacy = area('session')
+    if (legacy) { try { await clear(legacy) } catch { /* unavailable in some embedded contexts */ } }
+    await clear(durable)
+  })
 }

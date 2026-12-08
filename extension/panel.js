@@ -39,6 +39,7 @@ const state = {
   anchors: null,
   restoredScope: '',
   restoredAt: 0,
+  generation: null,
 }
 
 let toastTimer = 0
@@ -56,7 +57,7 @@ async function init() {
     const restored = await loadSavedView()
     if (restored && restored.view) {
       const view = restored.view
-      if (typeof view.jd === 'string' && view.jd.trim().length > 0) state.jd = view.jd
+      if (typeof view.jd === 'string') state.jd = view.jd
       if (view.page && typeof view.page === 'object') state.page = { ...state.page, ...view.page }
       if (Array.isArray(view.results)) state.results = view.results
       if (view.anchors && Array.isArray(view.anchors.keywords)) state.anchors = view.anchors
@@ -127,6 +128,8 @@ function setStatus(text, kind = '') {
 
 function setBusy(busy) {
   state.busy = busy
+  $('btnClearJd').disabled = busy
+  $('btnClearAll').disabled = busy
   const button = $('btnGenerate')
   button.disabled = false
   button.classList.toggle('busy', busy)
@@ -317,6 +320,11 @@ function scheduleSaveJd() {
 }
 
 function viewSnapshot() {
+  if (state.generation) {
+    const run = state.generation
+    if (!run.results.length) return { ...run.previous, jd: state.jd, savedAt: Date.now() }
+    return { jd: state.jd, jdAtGeneration: run.jd, anchors: run.anchors, page: run.page, results: run.results, savedAt: Date.now() }
+  }
   return {
     jd: state.jd,
     jdAtGeneration: state.jdAtGeneration,
@@ -327,11 +335,11 @@ function viewSnapshot() {
   }
 }
 
-function persistView() {
+function persistView(options) {
   try {
-    saveView(viewSnapshot()).catch(() => {})
+    return saveView(viewSnapshot(), options).catch(() => false)
   } catch (error) {
-    /* 存档失败不影响生成 */
+    return Promise.resolve(false)
   }
 }
 
@@ -739,6 +747,7 @@ async function onGenerate() {
   }
 
   setBusy(true)
+  state.generation = { previous: viewSnapshot(), jd: state.jd, page: { ...state.page }, anchors: null, results: [] }
   const previousResults = state.results
   const previousAnchors = state.anchors
   const jdUsed = state.jd
@@ -773,6 +782,7 @@ async function onGenerate() {
         if (event.type === 'anchors-start') setStatus('正在对照 JD 条件与简历证据，寻找优先匹配优势…')
         if (event.type === 'anchors-done') {
           state.anchors = event.anchors || null
+          state.generation.anchors = state.anchors
           const words = event.anchors && Array.isArray(event.anchors.keywords) ? event.anchors.keywords : []
           const avoided = event.anchors && Array.isArray(event.anchors.unsupported) ? event.anchors.unsupported : []
           const prefix = event.cached ? '复用已提炼的 JD 关键词' : 'JD 关键词'
@@ -788,6 +798,8 @@ async function onGenerate() {
         if (event.type === 'variant-start') updateSkeleton(event.angle, '生成中…')
         if (event.type === 'variant-retry') updateSkeleton(event.angle, '自检未通过，重写中…', 'warn')
         if (event.type === 'variant-done') {
+          state.generation.results.push(event.variant)
+          persistView({ updateRecent: true })
           updateSkeleton(event.angle, event.variant.checksPassed ? '已完成' : '待核对', event.variant.checksPassed ? 'ok' : 'warn')
         }
       },
@@ -795,8 +807,10 @@ async function onGenerate() {
     state.results = variants
     state.jdAtGeneration = jdUsed
     state.restoredScope = ''
+    state.generation = null
     renderResults()
-    persistView()
+    const saved = await persistView({ updateRecent: true })
+    if (!saved) toast('结果已生成，但本机保存失败；请先复制，避免切页丢失', 'error')
     $('results').scrollIntoView({ behavior: 'smooth', block: 'nearest' })
     const seconds = Math.max(1, Math.round((Date.now() - startedAt) / 1000))
     const failed = variants.filter((item) => !item.checksPassed).length
@@ -815,6 +829,7 @@ async function onGenerate() {
     const message = error && error.message ? error.message : '生成失败'
     state.results = previousResults
     state.anchors = previousAnchors
+    state.generation = null
     if (state.abort && state.abort.signal.aborted) {
       setStatus(previousResults.length > 0 ? '已取消生成，保留上次结果' : '已取消生成')
     } else {
@@ -1060,6 +1075,7 @@ function bind() {
   $('btnShot').addEventListener('click', () => $('fileShot').click())
   $('btnReadPage').addEventListener('click', readPage)
   $('btnClearJd').addEventListener('click', () => {
+    window.clearTimeout(saveJdTimer)
     setJd('')
     state.results = []
     state.jdAtGeneration = ''
@@ -1202,7 +1218,8 @@ function bind() {
   $('btnClearAll').addEventListener('click', async () => {
     if (!window.confirm('清除简历、API Key 和所有本地数据？')) return
     await clearAll()
-    await clearSavedView()
+    window.clearTimeout(saveJdTimer)
+    await clearSavedView({ all: true })
     state.settings = await loadSettings()
     state.resume = null
     state.jd = ''
@@ -1232,6 +1249,11 @@ function bind() {
   // 防止把文件拖到面板其他位置时浏览器直接打开文件。
   window.addEventListener('dragover', (event) => event.preventDefault())
   window.addEventListener('drop', (event) => event.preventDefault())
+  // Input debounce must not drop the current JD when navigation tears down the iframe.
+  window.addEventListener('pagehide', () => { persistView() })
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') persistView()
+  })
 }
 
 // 让首次打开时的空状态始终存在。

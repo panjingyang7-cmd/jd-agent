@@ -7,7 +7,7 @@
 1. `src/content.js`：在招聘页面显示入口，读取 JD，通过消息与面板交互，按用户点击填入草稿。
 2. `panel.js`：面板事件、状态、简历上传、设置与结果展示。
 3. `src/core/resume.js` / `docx.js`：本地解析简历；PDF 使用内置 PDF.js。
-4. `src/core/anchors.js` + `matching.js`：先对照 JD 条件与简历原文，给论文、竞赛等明确优势排优先级，再补技术词。原文证据与优先事实进入提示词及遗漏检查；模型提炼失败仍保留本地明确事实。缓存同时绑定策略版本、JD 与简历。保守匹配仍不等于完整事实验证。
+4. `src/core/anchors.js` + `matching.js` + `engineering.js`：先对照 JD 条件与简历原文，给论文、竞赛等明确优势排优先级，再补技术词。原文证据与优先事实进入提示词及遗漏检查；模型提炼失败仍保留本地明确事实。缓存同时绑定策略版本、JD 与简历。保守匹配仍不等于完整事实验证。
 5. `src/core/prompt.js`：生成写作约束、JD 和重写提示。
 6. `src/core/llm.js`：OpenAI 兼容请求、鉴权错误、超时、取消和思考参数兼容重试。
 7. `src/core/generate.js`：并行生成 1–3 版；每版不通过最多重写一次；返回成功草稿与请求失败项。
@@ -33,3 +33,5 @@
 内置 `extension/vendor/` 是第三方代码，已用 `.gitattributes` 标记为 vendored；GitHub 语言统计可能异步更新，代码比例不是个人工作量证明。
 
 `extension/src/core/matching.js` 是事实规划的源文件，`jd-agent/matching.js` 是相同内容的分发副本；修改时一起同步，测试会检查一致性。这样两个目录仍可独立安装。
+
+`engineering.js` 负责工程事实拆解、任务排序、动态角度、写作上下文、角色与指标检查。与 `matching.js` 一样在 DSH 目录有同内容分发副本；不能只改一侧。

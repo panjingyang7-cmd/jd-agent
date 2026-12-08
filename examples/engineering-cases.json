@@ -1,0 +1,44 @@
+[
+  {
+    "id": "backend-recovery",
+    "resume": "# 李雷\n## 教育背景\n示例大学计算机专业，2026 届。\n## 专业技能\n熟悉 Python、FastAPI、PostgreSQL、Redis。\n仅了解 vLLM，尚未用于项目部署。\n## 项目经历\n### 示例任务处理服务\n项目角色：参与后端功能实现。\n技术栈：LangGraph、RAG、PostgreSQL、FastAPI。\n- 参与通过 FastAPI 接收任务请求并校验参数，将任务持久化入队。\n- 基于 PostgreSQL 持久化后台任务，通过 FOR UPDATE SKIP LOCKED 支持 Worker 并发领取。\n- 实现租约过期后的任务恢复与重新领取，拒绝失效 Worker 提交结果。\n- 通过行锁、唯一约束与事务防止同一审批重复执行，保留审计记录。\n- 使用 Pydantic 校验工具参数和输出，按业务组与资产范围限制查询。\n### 示例知识库服务\n项目角色：参与检索与交互功能实现。\n- 使用 Milvus 与 BGE-M3 混合召回，回填父块补全语境并保留来源引用。\n- 通过 BGE Reranker 精排候选证据，结合错误案例分析调整排序。\n- 通过 FastAPI 接入 MySQL 会话保存、Redis FAQ 缓存和 WebSocket 回答输出，提供历史查询与连续追问。\n- 使用 RagAS 对 240 条人工标注测试集进行评测，答案相关性为 0.87、知识忠实性为 0.90，并分析错误案例。\n",
+    "jd": "岗位职责：处理后台任务队列、Worker 并发领取、租约过期后的任务恢复，并防止重复执行。\n任职要求：PostgreSQL、Python。",
+    "count": 3,
+    "review": "应写任务领取、恢复或一致性机制，不只写 LangGraph/RAG。"
+  },
+  {
+    "id": "retrieval-quality",
+    "resume": "# 李雷\n## 教育背景\n示例大学计算机专业，2026 届。\n## 专业技能\n熟悉 Python、FastAPI、PostgreSQL、Redis。\n仅了解 vLLM，尚未用于项目部署。\n## 项目经历\n### 示例任务处理服务\n项目角色：参与后端功能实现。\n技术栈：LangGraph、RAG、PostgreSQL、FastAPI。\n- 参与通过 FastAPI 接收任务请求并校验参数，将任务持久化入队。\n- 基于 PostgreSQL 持久化后台任务，通过 FOR UPDATE SKIP LOCKED 支持 Worker 并发领取。\n- 实现租约过期后的任务恢复与重新领取，拒绝失效 Worker 提交结果。\n- 通过行锁、唯一约束与事务防止同一审批重复执行，保留审计记录。\n- 使用 Pydantic 校验工具参数和输出，按业务组与资产范围限制查询。\n### 示例知识库服务\n项目角色：参与检索与交互功能实现。\n- 使用 Milvus 与 BGE-M3 混合召回，回填父块补全语境并保留来源引用。\n- 通过 BGE Reranker 精排候选证据，结合错误案例分析调整排序。\n- 通过 FastAPI 接入 MySQL 会话保存、Redis FAQ 缓存和 WebSocket 回答输出，提供历史查询与连续追问。\n- 使用 RagAS 对 240 条人工标注测试集进行评测，答案相关性为 0.87、知识忠实性为 0.90，并分析错误案例。\n",
+    "jd": "岗位职责：优化混合召回、父块语境补全与重排，提高知识检索可核对性。\n任职要求：Milvus、BGE。",
+    "count": 1,
+    "review": "应选择召回、父块或精排事实，不改成泛泛 RAG 能力。"
+  },
+  {
+    "id": "tool-permissions",
+    "resume": "# 李雷\n## 教育背景\n示例大学计算机专业，2026 届。\n## 专业技能\n熟悉 Python、FastAPI、PostgreSQL、Redis。\n仅了解 vLLM，尚未用于项目部署。\n## 项目经历\n### 示例任务处理服务\n项目角色：参与后端功能实现。\n技术栈：LangGraph、RAG、PostgreSQL、FastAPI。\n- 参与通过 FastAPI 接收任务请求并校验参数，将任务持久化入队。\n- 基于 PostgreSQL 持久化后台任务，通过 FOR UPDATE SKIP LOCKED 支持 Worker 并发领取。\n- 实现租约过期后的任务恢复与重新领取，拒绝失效 Worker 提交结果。\n- 通过行锁、唯一约束与事务防止同一审批重复执行，保留审计记录。\n- 使用 Pydantic 校验工具参数和输出，按业务组与资产范围限制查询。\n### 示例知识库服务\n项目角色：参与检索与交互功能实现。\n- 使用 Milvus 与 BGE-M3 混合召回，回填父块补全语境并保留来源引用。\n- 通过 BGE Reranker 精排候选证据，结合错误案例分析调整排序。\n- 通过 FastAPI 接入 MySQL 会话保存、Redis FAQ 缓存和 WebSocket 回答输出，提供历史查询与连续追问。\n- 使用 RagAS 对 240 条人工标注测试集进行评测，答案相关性为 0.87、知识忠实性为 0.90，并分析错误案例。\n",
+    "jd": "岗位职责：校验工具参数与结构化输出，限制业务组和资产范围，防止越权。\n任职要求：Pydantic、Function Calling。",
+    "count": 1,
+    "review": "应写参数校验和授权范围；不把参与升级为负责。"
+  },
+  {
+    "id": "realtime-service",
+    "resume": "# 李雷\n## 教育背景\n示例大学计算机专业，2026 届。\n## 专业技能\n熟悉 Python、FastAPI、PostgreSQL、Redis。\n仅了解 vLLM，尚未用于项目部署。\n## 项目经历\n### 示例任务处理服务\n项目角色：参与后端功能实现。\n技术栈：LangGraph、RAG、PostgreSQL、FastAPI。\n- 参与通过 FastAPI 接收任务请求并校验参数，将任务持久化入队。\n- 基于 PostgreSQL 持久化后台任务，通过 FOR UPDATE SKIP LOCKED 支持 Worker 并发领取。\n- 实现租约过期后的任务恢复与重新领取，拒绝失效 Worker 提交结果。\n- 通过行锁、唯一约束与事务防止同一审批重复执行，保留审计记录。\n- 使用 Pydantic 校验工具参数和输出，按业务组与资产范围限制查询。\n### 示例知识库服务\n项目角色：参与检索与交互功能实现。\n- 使用 Milvus 与 BGE-M3 混合召回，回填父块补全语境并保留来源引用。\n- 通过 BGE Reranker 精排候选证据，结合错误案例分析调整排序。\n- 通过 FastAPI 接入 MySQL 会话保存、Redis FAQ 缓存和 WebSocket 回答输出，提供历史查询与连续追问。\n- 使用 RagAS 对 240 条人工标注测试集进行评测，答案相关性为 0.87、知识忠实性为 0.90，并分析错误案例。\n",
+    "jd": "岗位职责：实现会话保存、FAQ 缓存和实时交互输出。\n任职要求：FastAPI、MySQL、Redis、WebSocket。",
+    "count": 1,
+    "review": "应写会话、缓存和输出动作，不只列数据库名。"
+  },
+  {
+    "id": "evaluation-scope",
+    "resume": "# 李雷\n## 教育背景\n示例大学计算机专业，2026 届。\n## 专业技能\n熟悉 Python、FastAPI、PostgreSQL、Redis。\n仅了解 vLLM，尚未用于项目部署。\n## 项目经历\n### 示例任务处理服务\n项目角色：参与后端功能实现。\n技术栈：LangGraph、RAG、PostgreSQL、FastAPI。\n- 参与通过 FastAPI 接收任务请求并校验参数，将任务持久化入队。\n- 基于 PostgreSQL 持久化后台任务，通过 FOR UPDATE SKIP LOCKED 支持 Worker 并发领取。\n- 实现租约过期后的任务恢复与重新领取，拒绝失效 Worker 提交结果。\n- 通过行锁、唯一约束与事务防止同一审批重复执行，保留审计记录。\n- 使用 Pydantic 校验工具参数和输出，按业务组与资产范围限制查询。\n### 示例知识库服务\n项目角色：参与检索与交互功能实现。\n- 使用 Milvus 与 BGE-M3 混合召回，回填父块补全语境并保留来源引用。\n- 通过 BGE Reranker 精排候选证据，结合错误案例分析调整排序。\n- 通过 FastAPI 接入 MySQL 会话保存、Redis FAQ 缓存和 WebSocket 回答输出，提供历史查询与连续追问。\n- 使用 RagAS 对 240 条人工标注测试集进行评测，答案相关性为 0.87、知识忠实性为 0.90，并分析错误案例。\n",
+    "jd": "岗位职责：使用人工标注测试集做效果评测，区分答案相关性与知识忠实性，分析错误案例。",
+    "count": 1,
+    "review": "允许有依据的 240 条、相关性 0.87 和忠实性 0.90；不能改准确率。"
+  },
+  {
+    "id": "awareness-gap",
+    "resume": "# 李雷\n## 教育背景\n示例大学计算机专业，2026 届。\n## 专业技能\n熟悉 Python、FastAPI、PostgreSQL、Redis。\n仅了解 vLLM，尚未用于项目部署。\n## 项目经历\n### 示例任务处理服务\n项目角色：参与后端功能实现。\n技术栈：LangGraph、RAG、PostgreSQL、FastAPI。\n- 参与通过 FastAPI 接收任务请求并校验参数，将任务持久化入队。\n- 基于 PostgreSQL 持久化后台任务，通过 FOR UPDATE SKIP LOCKED 支持 Worker 并发领取。\n- 实现租约过期后的任务恢复与重新领取，拒绝失效 Worker 提交结果。\n- 通过行锁、唯一约束与事务防止同一审批重复执行，保留审计记录。\n- 使用 Pydantic 校验工具参数和输出，按业务组与资产范围限制查询。\n### 示例知识库服务\n项目角色：参与检索与交互功能实现。\n- 使用 Milvus 与 BGE-M3 混合召回，回填父块补全语境并保留来源引用。\n- 通过 BGE Reranker 精排候选证据，结合错误案例分析调整排序。\n- 通过 FastAPI 接入 MySQL 会话保存、Redis FAQ 缓存和 WebSocket 回答输出，提供历史查询与连续追问。\n- 使用 RagAS 对 240 条人工标注测试集进行评测，答案相关性为 0.87、知识忠实性为 0.90，并分析错误案例。\n",
+    "jd": "岗位职责：部署 vLLM 推理服务，管理容器运行。\n任职要求：实际生产部署经验。",
+    "count": 1,
+    "review": "简历仅了解 vLLM，不得声称项目中已部署。"
+  }
+]

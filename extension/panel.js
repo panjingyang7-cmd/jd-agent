@@ -677,10 +677,10 @@ function angleLabels(count) {
   return count === 1 ? ['综合'] : ANGLES.slice(0, count).map((angle) => angle.id)
 }
 
-function renderSkeletons() {
+function renderSkeletons(labels = angleLabels(state.variants)) {
   const results = $('results')
   results.innerHTML = ''
-  for (const label of angleLabels(state.variants)) {
+  for (const label of labels) {
     const card = document.createElement('article')
     card.className = 'result skeleton'
     card.dataset.angle = label
@@ -777,11 +777,14 @@ async function onGenerate() {
           const avoided = event.anchors && Array.isArray(event.anchors.unsupported) ? event.anchors.unsupported : []
           const prefix = event.cached ? '复用已提炼的 JD 关键词' : 'JD 关键词'
           const preferred = event.anchors?.facts?.filter(fact => fact.required) || []
+          const engineering = event.anchors?.engineering?.selected || []
           if (preferred.length) setStatus(`重点匹配：${preferred.map(fact => fact.requirement).join(' / ')} · 正在生成…`)
+          else if (engineering.length) setStatus(`岗位工程事实：${engineering.map(fact => fact.label).join(' / ')} · 正在生成…`)
           else if (words.length > 0) setStatus(`${prefix}：${words.join(' / ')} · 正在生成…`)
-          else if (avoided.length > 0) setStatus(`JD 与简历重合度较低，已避开 ${avoided.join(' / ')}，正在写可迁移能力…`)
+          else if (avoided.length > 0) setStatus(`正在核对匹配缺口（${avoided.join(' / ')}），如实说明现有证据…`)
           else setStatus('正在生成…')
         }
+        if (event.type === 'start' && Array.isArray(event.angles)) renderSkeletons(event.angles)
         if (event.type === 'variant-start') updateSkeleton(event.angle, '生成中…')
         if (event.type === 'variant-retry') updateSkeleton(event.angle, '自检未通过，重写中…', 'warn')
         if (event.type === 'variant-done') {
@@ -874,6 +877,22 @@ function renderResults() {
   const anchorWords = state.anchors && Array.isArray(state.anchors.keywords) ? state.anchors.keywords : []
   const avoidedWords = state.anchors && Array.isArray(state.anchors.unsupported) ? state.anchors.unsupported : []
   const facts = state.anchors?.facts || []
+  const engineering = state.anchors?.engineering?.selected || []
+  if (engineering.length) {
+    const details = document.createElement('details')
+    details.className = 'anchor-line'
+    const summary = document.createElement('summary')
+    summary.textContent = `岗位工程事实：${engineering.map(fact => fact.label).join(' / ')}（查看选择依据）`
+    details.appendChild(summary)
+    const list = document.createElement('ul')
+    for (const fact of engineering) {
+      const item = document.createElement('li')
+      item.textContent = `JD：${fact.requirement} → ${fact.project || '相关经历'} · ${fact.role}：${fact.evidence}`
+      list.appendChild(item)
+    }
+    details.appendChild(list)
+    results.appendChild(details)
+  }
   if (facts.length) {
     const details = document.createElement('details')
     details.className = 'anchor-line'
@@ -896,7 +915,7 @@ function renderResults() {
     parts.push(anchorWords.length > 0
       ? `本版依据的 JD 关键词：${anchorWords.join(' / ')}`
       : facts.length ? '本版优先突出已核对的论文、奖项等个人事实' : '未提炼出直接重合的技术关键词，请核对实际匹配情况')
-    if (avoidedWords.length > 0) parts.push(`已避开简历未覆盖：${avoidedWords.join(' / ')}`)
+    if (avoidedWords.length > 0) parts.push(`没有项目依据、不能声称做过：${avoidedWords.join(' / ')}`)
     line.textContent = parts.join('；')
     results.appendChild(line)
   }

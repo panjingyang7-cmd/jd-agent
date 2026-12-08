@@ -1,5 +1,5 @@
 /** 生成结果的自检规则：把提示词里的硬约束变成可验证的代码规则。 */
-import { checkEvidenceCoverage } from './matching.js'
+import { checkEvidenceCoverage, checkEngineeringEvidence, checkMetricScope, stripVerifiedNumbers, hasUnsupportedClaim } from './matching.js'
 
 export const FORBIDDEN_PHRASES = [
   '贵司',
@@ -59,7 +59,7 @@ export function checkGreeting(text, options = {}) {
     : []
   const hanzi = (text.match(/[\u4e00-\u9fff]/g) ?? []).length
 
-  if (hanzi < MIN_HANZI) issues.push(`信息偏少（约 ${hanzi} 个汉字，建议 120–200；优先补有依据的匹配事实）`)
+  if (hanzi < (options.matching?.engineering?.gap ? 40 : MIN_HANZI)) issues.push(`信息偏少（约 ${hanzi} 个汉字，优先补有依据的事实；匹配不足时可简短诚实说明）`)
   if (hanzi > MAX_HANZI) issues.push(`偏长（约 ${hanzi} 个汉字，建议 120–200；保留重点匹配事实，删空话）`)
 
   const head = text.slice(0, 40)
@@ -71,13 +71,13 @@ export function checkGreeting(text, options = {}) {
 
   if (forbiddenKeywords.length > 0) {
     const lowered = text.toLowerCase()
-    const hits = forbiddenKeywords.filter((word) => lowered.includes(word.toLowerCase()))
+    const hits = forbiddenKeywords.filter((word) => lowered.includes(word.toLowerCase()) && hasUnsupportedClaim(text, word))
     if (hits.length > 0) {
       issues.push(`出现了简历里没有依据的技术：${hits.join('、')}（不能声称会）`)
     }
   }
 
-  if (anchorGroups.length > 0) {
+  if (anchorGroups.length > 0 && !options.matching?.engineering?.selected?.length) {
     const lowered = text.toLowerCase()
     const matched = anchorGroups.filter((group) => group.some((word) => lowered.includes(word.toLowerCase()))).length
     const required = Math.min(options.matching?.facts?.some(fact => fact.required) ? 1 : 2, anchorGroups.length)
@@ -87,9 +87,9 @@ export function checkGreeting(text, options = {}) {
     }
   }
 
-  const numericText = stripAllowedNumbers(text)
+  const numericText = stripAllowedNumbers(stripVerifiedNumbers(text, options.matching, options.angle))
   if (/\d/.test(numericText)) {
-    issues.push('出现量化数字（百分比/时长/条数/分数等；年份、985/211 和技术版本号除外）')
+    issues.push('出现未经选定原文核对的数字；仅保留有依据的指标、规模、年份和技术版本，不能改指标口径')
   }
   if (/[?？]/.test(text)) issues.push('包含问句（打招呼不向 HR 提问）')
 
@@ -101,5 +101,5 @@ export function checkGreeting(text, options = {}) {
   if (/\d{7,}/.test(numericText)) issues.push('疑似包含联系方式')
   if (/(微信|邮箱|电话|手机号)\s*[:：]/.test(text)) issues.push('疑似包含联系方式')
 
-  return [...issues, ...checkEvidenceCoverage(text, options.matching)]
+  return [...issues, ...checkEvidenceCoverage(text, options.matching), ...checkEngineeringEvidence(text, options.matching, options.angle), ...checkMetricScope(text, options.matching, options.angle)]
 }

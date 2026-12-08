@@ -36,11 +36,11 @@ export const SYSTEM_PROMPT = `你是一名很会帮人写 BOSS 直聘打招呼�
 硬性要求：
 1. 只输出正文：不要标题、解释、引号、Markdown、代码块。
 2. 建议 120–200 个汉字，约 3–5 句话，优先事实密度，不为凑长度补空话。让 HR 在手机端只看到前两三行时就能抓住重点，同时感受到热情和亲和力。
-3. 开头第一句必须是「最强匹配点」：直接说你和这个岗位最契合的那件事（方向、能力或经历），让 HR 一眼看到重点。第一句里顺带完成自我介绍，压缩成半句即可：姓名 + 学校/专业 + 届别或方向，总长不超过 25 个汉字，例如“我是李四，XX大学计算机 2026 届，主做 Agent 与知识库应用”。简历里没有的信息不要编造，没有学校或届别就只写姓名和方向。不要单独用一整句只做自我介绍，也不要写电话、邮箱、微信等联系方式。
+3. 开头直接给出本岗位最相关的具体事实，并顺带用半句介绍姓名及简历提供的身份；不要每次以同一个框架或“大模型应用开发”开头。没有学校或届别就不写，不编身份，不写联系方式。
 4. 先看 JD 的任职条件、优先项与加分项，再选择有简历原文支持的个人优势。论文发表、作者顺位、竞赛获奖、开源贡献、行业经历可能比技术词更有区分度；JD 提到且简历有对应事实时，不得遗漏或改写成“研究能力强”这类空话。可以用一个项目加一项论文/奖项等成果组合支撑，不要被“只讲一个项目”限制。
 5. 写清 JD 哪项条件对应简历哪条具体事实，优先突出最有区分度的匹配点，放在开头两句；再补一个相关项目或技术支撑。不能只说熟悉、扎实、快速上手、热情，也不能把 JD 的“优秀论文”自动当成候选人获得优秀论文评价。
-6. 必须落到这个岗位的具体语境：有已核对的论文等优先事实时先保留它们，再选一项有依据的技术或项目支撑；没有这些优先事实时尽量用上两个有依据的 JD 具体词。第一句不能只说“大模型应用开发”这类任何岗位都成立的空话。具体词融入经历，不生硬罗列、不照抄 JD；简历没有依据的技术不能写成“会/做过”。
-7. 不编造量化指标，不写性能百分比、时长、条数、分数等；年份、技术名和原文明示的论文作者身份（如第一作者）、奖项等级可以保留。论文的卷页号不必照搬。不能把共同作者改成第一作者，投稿/在审改成发表，普通会议改成顶会、SCI/EI；论文方向不同不能说与岗位完全同领域。
+6. 优先写作计划中选定的工程动作与机制，技术名只用于说明如何实现。没有选定工程事实时才参考有依据的技术关键词；不为命中关键词硬塞框架。仅熟悉、了解的技术不能补成项目经历，多个项目的技术不能拼接到同一项目。
+7. 可保留选定原文中明确的测试集规模和指标，必须保留原指标名称、单位与数值，不把相关性改成准确率、不把 0.87 改成 87%。未提供的指标和结果不得补写。作者顺位与发表/录用状态按原文，不把普通论文升级成优秀/顶会/SCI/EI。
 8. 结尾表达希望进一步沟通、希望有机会一起把事情做好的意愿，积极收尾；不要向 HR 提问，不要“期待您的回复”这类空话。
 9. 语气积极、真诚、有亲和力：像真人发消息，可以表达对方向的兴趣和一起做事的期待；不要空喊口号、不要过度自夸、不要“贵司”、不要“想了解下这个岗位”、不要“方便的话我把项目链接发您看看”。
 10. 严禁编造简历里没有的公司、项目、学历、技能、奖项或角色；简历写「参与」的经历不要夸大成「负责」「主导」；JD 与简历不匹配时写可迁移能力，不硬凑；简历信息不足时，聚焦最接近的能力诚实表达。
@@ -67,7 +67,7 @@ export function buildUserPrompt(options) {
   if (angle) {
     lines.push(`【本版侧重点：${angle.id}】`, angle.instruction)
   }
-  const evidenceInstructions = matchingInstructions(anchors)
+  const evidenceInstructions = matchingInstructions(anchors, angle)
   if (evidenceInstructions) lines.push(evidenceInstructions)
   if (anchors) {
     const supported = Array.isArray(anchors.keywords) ? anchors.keywords : []
@@ -80,13 +80,15 @@ export function buildUserPrompt(options) {
     if (supported.length > 0 || unsupported.length > 0) {
       lines.push('【本 JD 的关键锚点】')
       if (anchors.scenario && anchors.scenario.trim()) lines.push(`业务场景：${anchors.scenario.trim()}`)
-      if (supported.length > 0) {
+      if (anchors.engineering?.selected?.length) {
+        lines.push('技术词仅供核对；正文以已选工程事实为准，不要求把这些词都写进去。')
+      } else if (supported.length > 0) {
         lines.push(`简历里有依据、正文自然用上（至少 ${Math.min(anchors.facts?.some(fact => fact.required) ? 1 : 2, supported.length)} 个；不能挤掉论文等重点事实）：${supported.map(label).join('、')}`)
       } else {
         lines.push('没有已验证的技术关键词不代表没有匹配优势：优先使用上方已有论文、奖项等事实；没有任何对应事实时才写有限的可迁移能力。')
       }
       if (unsupported.length > 0) {
-        lines.push(`简历里没有依据、绝对不能声称会，也不要出现这些词：${unsupported.join('、')}`)
+        lines.push(`简历里没有实际项目依据，不能声称做过：${unsupported.join('、')}。不主动堆这些词；有明确“仅了解”记录时才可说仅了解，完全没有记录不能补成了解。必要时仅说明缺乏相关实操依据。`)
       }
       lines.push('用法：把这些词放进“我做过什么、和这个岗位怎么对应”的句子里，不要单独罗列名词。')
     }
@@ -105,7 +107,7 @@ export function buildUserPrompt(options) {
 }
 
 /** 第二次生成时附加的修正说明。 */
-export function buildRevisionNote(draft, issues, anchors) {
+export function buildRevisionNote(draft, issues, anchors, angle) {
   const supported = anchors && Array.isArray(anchors.keywords) ? anchors.keywords : []
   const unsupported = anchors && Array.isArray(anchors.unsupported) ? anchors.unsupported : []
   const aliasMap = anchors && anchors.aliases && typeof anchors.aliases === 'object' ? anchors.aliases : {}
@@ -119,7 +121,7 @@ export function buildRevisionNote(draft, issues, anchors) {
     ? `自然用上这些有依据的 JD 关键词中的至少 ${Math.min(anchors?.facts?.some(fact => fact.required) ? 1 : 2, supported.length)} 个（同义说法也算），但不能挤掉上方必须保留的个人事实：${supportedText}。`
     : ''
   const forbidLine = unsupported.length > 0
-    ? `绝对不能出现或声称会这些简历里没有的技术：${unsupported.join('、')}。`
+    ? `不能声称做过这些没有项目依据的技术：${unsupported.join('、')}；可以如实说明了解程度与缺口。`
     : ''
   return [
     '',
@@ -127,8 +129,8 @@ export function buildRevisionNote(draft, issues, anchors) {
     `上一版：${draft}`,
     '未通过的检查项：',
     ...issues.map((item) => `- ${item}`),
-    matchingInstructions(anchors),
-    `修正要点：第一句就要给出最强匹配点，并把自我介绍压缩成半句放在开头 25 字内（含姓名）；除自我介绍里的年份外正文不出现任何阿拉伯数字；全程用陈述句、不提问；不用「贵司」「期待您的回复」「方便的话」等说法；建议 120–200 个汉字，但事实完整和明确的加分点优先；不要为凑字数编造场景或堆形容词。${anchorLine}${forbidLine}`,
+    matchingInstructions(anchors, angle),
+    `修正要点：优先补足被指出的具体动作和事实，不用泛泛技术名顶替。保留原项目、角色和指标口径；允许选定原文中的数字，不补写数值。自我介绍简短，陈述句，不用「贵司」「期待您的回复」「方便的话」；建议 120–200 个汉字，不为凑字数编造场景。${anchors?.engineering?.selected?.length ? '' : anchorLine}${forbidLine}`,
   ].join('\n')
 }
 

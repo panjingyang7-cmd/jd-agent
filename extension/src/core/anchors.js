@@ -142,8 +142,8 @@ export async function extractAnchors({ settings, jd, resume, signal }) {
   })
 
   const data = parseJson(raw)
-  const metadata = matchingMetadata(jd, resume, data?.matches)
-  if (!data) return metadata.facts.length || metadata.publication.requested ? { ...metadata, keywords: [], aliases: {}, unsupported: [] } : null
+  const metadata = matchingMetadata(jd, resume, data?.matches, data?.engineeringMatches)
+  if (!data) return { ...metadata, keywords: [], aliases: {}, unsupported: [] }
 
   const jdLower = String(jd ?? '').toLowerCase()
   const resumeLower = String(resume ?? '').toLowerCase()
@@ -180,12 +180,12 @@ export async function extractAnchors({ settings, jd, resume, signal }) {
     }
   }
 
-  if (supported.length === 0 && unsupported.length === 0 && metadata.facts.length === 0 && !metadata.publication.requested) return null
   return {
     ...metadata,
-    role: cleanText(data.role, 40),
-    company: cleanText(data.company, 40),
-    scenario: cleanText(data.scenario, 40),
+    // Do not turn a resume project (e.g. campus Q&A) into the target company's business.
+    role: jdLower.includes(cleanText(data.role, 40).toLowerCase()) ? cleanText(data.role, 40) : '',
+    company: jdLower.includes(cleanText(data.company, 40).toLowerCase()) ? cleanText(data.company, 40) : '',
+    scenario: jdLower.includes(cleanText(data.scenario, 40).toLowerCase()) ? cleanText(data.scenario, 40) : '',
     keywords: supported.slice(0, 4),
     aliases,
     unsupported: unsupported.slice(0, 4),

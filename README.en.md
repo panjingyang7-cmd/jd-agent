@@ -44,6 +44,12 @@ npm run pack:extension
 
 Click the fictional-sample button on the mock page. No API key is needed. The mock endpoint returns fixed sample text, not a live model response. For the DSH plugin, copy `jd-agent/resume.example.md` to `jd-agent/resume.md` and replace the fictional example with your own resume. Never commit that file.
 
+## Task-oriented engineering evidence in v1.3
+
+The same resume is matched to job tasks before writing: queue recovery and concurrency for backend roles, retrieval and reranking for search roles, or sessions, caches and streaming for interaction roles. Evidence retains project context, participation and familiarity level. Selected facts drive dynamic writing angles; a framework list alone does not satisfy coverage.
+
+Verified metrics retain their original labels and units. Familiarity-only records cannot become production experience, and explicit negative statements are treated separately from positive claims. [How it works and known limits](docs/ENGINEERING_MATCHING.md) · [Six-job live comparison and remaining failures](docs/evaluation/engineering-v1.3.0.md).
+
 ## Evidence-first matching in v1.2
 
 JD preferences are paired with resume quotes before writing. Explicit publication, author-role, competition, open-source and certification evidence takes priority over generic technology lists. Key facts are checked in every variant, with preferred facts checked in the opening two sentences. Missing facts can trigger one rewrite; failed checks remain visible.

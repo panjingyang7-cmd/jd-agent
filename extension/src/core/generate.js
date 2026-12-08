@@ -4,7 +4,7 @@ import { ANGLES, MAX_JD_CHARS, buildRevisionNote, buildSystemPrompt, buildUserPr
 import { checkGreeting, normalizeGreeting } from './check.js'
 import { chatCompletion } from './llm.js'
 import { extractAnchors } from './anchors.js'
-import { MATCHING_VERSION, matchingContext, matchingMetadata, prepareResumeContext } from './matching.js'
+import { MATCHING_VERSION, matchingContext, matchingMetadata, prepareResumeContext, engineeringAngles, writingResume } from './matching.js'
 
 const MAX_ATTEMPTS = 2
 
@@ -24,7 +24,7 @@ async function generateOne({ angle, basePrompt, systemPrompt, settings, anchors,
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
     if (signal && signal.aborted) throw new Error('已取消生成')
     if (attempt > 1) onEvent({ type: 'variant-retry', angle: label, attempt, issues })
-    const userPrompt = attempt === 1 ? basePrompt : `${basePrompt}${buildRevisionNote(draft, issues, anchors)}`
+    const userPrompt = attempt === 1 ? basePrompt : `${basePrompt}${buildRevisionNote(draft, issues, anchors, angle)}`
     const raw = await chatCompletion({
       baseURL: settings.baseURL,
       apiKey: settings.apiKey,
@@ -40,7 +40,7 @@ async function generateOne({ angle, basePrompt, systemPrompt, settings, anchors,
       timeoutMs: 150000,
     })
     draft = normalizeGreeting(raw)
-    issues = checkGreeting(draft, { name: settings.name, anchorGroups, forbiddenKeywords, matching: anchors })
+    issues = checkGreeting(draft, { name: settings.name, anchorGroups, forbiddenKeywords, matching: anchors, angle })
     if (issues.length === 0) {
       const variant = { angle: label, greeting: draft, checksPassed: true, attempts: attempt }
       onEvent({ type: 'variant-done', variant })
@@ -74,11 +74,9 @@ export async function generateVariants(options) {
   const rawResume = String(resumeText).trim()
   const safeResume = prepareResumeContext(safeJd, rawResume)
   const safeCount = Math.min(Math.max(Number(count) || 3, 1), ANGLES.length)
-  const angles = safeCount === 1 ? [null] : ANGLES.slice(0, safeCount)
-  const systemPrompt = buildSystemPrompt(safeResume)
 
   const localPlan = matchingMetadata(safeJd, safeResume)
-  let anchors = localPlan.facts.length || localPlan.publication.requested ? { ...localPlan, keywords: [], aliases: {}, unsupported: [] } : null
+  let anchors = { ...localPlan, keywords: [], aliases: {}, unsupported: [] }
   if (settings.jdAnchors !== false) {
     const reusable = providedAnchors?.matchingVersion === MATCHING_VERSION && providedAnchors.contextKey === matchingContext(safeJd, safeResume)
     if (reusable) {
@@ -109,6 +107,7 @@ export async function generateVariants(options) {
     anchors,
   }
   const basePrompt = buildUserPrompt({ ...promptOptions, angle: undefined })
+  const angles = engineeringAngles(anchors, safeCount) || (safeCount === 1 ? [null] : ANGLES.slice(0, safeCount))
 
   onEvent({ type: 'start', count: angles.length, angles: angles.map((angle) => (angle ? angle.id : '综合')) })
 
@@ -117,7 +116,7 @@ export async function generateVariants(options) {
       generateOne({
         angle,
         basePrompt: angle ? buildUserPrompt({ ...promptOptions, angle }) : basePrompt,
-        systemPrompt,
+        systemPrompt: buildSystemPrompt(writingResume(safeResume, anchors, angle)),
         settings,
         anchors,
         signal,

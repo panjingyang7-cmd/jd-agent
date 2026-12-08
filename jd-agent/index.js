@@ -8,7 +8,7 @@
 
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import { matchingMetadata, matchingInstructions, checkEvidenceCoverage, prepareResumeContext } from './matching.js'
+import { matchingMetadata, matchingInstructions, checkEvidenceCoverage, prepareResumeContext, engineeringAngles, writingResume, checkEngineeringEvidence, checkMetricScope, stripVerifiedNumbers } from './matching.js'
 
 export const name = 'jd-agent'
 /** `llm` 与 `agentDefaultModel` 按需读取，缺失时给出可读错误而不是让插件整体不激活。 */
@@ -67,8 +67,8 @@ const SYSTEM_PROMPT = `你是一名很会帮人写 BOSS 直聘打招呼的求职
 2. 建议 120–200 个汉字，约 3–5 句话，优先事实密度，不为凑长度补空话。让 HR 一眼看到匹配点，也能感受到热情和亲和力。
 3. 开头第一句必须是「最强匹配点」：直接说你和这个岗位最契合的那件事（方向、能力或经历），让 HR 在手机端只看到前两三行时就已经抓住重点。第一句里顺带完成自我介绍，压缩成半句即可：姓名 + 学校/专业 + 届别或方向，总长不超过 25 个汉字，只使用简历中明确提供的身份信息；未提供姓名时不要猜测。不要单独用一整句只做自我介绍，也不要写电话、邮箱、微信等联系方式。
 4. 自我介绍之后，用 1–2 句讲一个最相关的简历项目支撑上面的匹配点：说清做的是什么方向、用了哪些核心技术、解决了什么问题；可以组合一个项目与一项论文/奖项等成果，不要逐条复述 JD 要求。按 JD 的方向，从所提供的简历里选择最相关的一个项目；如果没有相关项目，只写有事实依据的可迁移能力。
-5. 明确写出与 JD 对应的技术特长和优势（例如 Agent 工作流编排、Function Calling 工具调用与结构化输出、RAG 检索与知识库、人工复核与审批链路、Python/FastAPI 后端、Prompt 与评测），让 HR 一眼判断"这个人能上手"。
-6. 不要写任何量化指标：不编造数字、百分比、时长、条数、分数等；原文明确的第一作者、论文发表/录用身份和奖项等级应保留，卷页号不必写。不能把普通会议论文升格为优秀论文、顶会、SCI/EI，把在投改成发表，把共同作者改成一作。
+5. 依据写作计划，先选与岗位任务对应的工程动作和实现机制；不反复只写框架名，不把熟悉或了解升级成项目经历。保留原项目、参与/负责角色。多个项目不能拼为同一经历。
+6. 数字必须有选定原文依据：可以保留选定原文中的测试集规模与指标，但名称、单位、数值必须一致；不补数字，不把相关性改成准确率；原文明确的第一作者、论文发表/录用身份和奖项等级应保留，卷页号不必写。不能把普通会议论文升格为优秀论文、顶会、SCI/EI，把在投改成发表，把共同作者改成一作。
 7. 结尾表达希望进一步沟通、希望有机会一起把事情做好的意愿，积极收尾；不要向 HR 提问，不要"期待您的回复"这类空话。
 8. 语气积极、真诚、有亲和力：像真人发消息，可以表达对方向的兴趣和一起做事的期待；不要空喊口号、不要过度自夸、不要"贵司"、不要"想了解下这个岗位"、不要"方便的话我把项目链接发您看看"。
 9. 严禁编造简历里没有的公司、项目、学历、技能、奖项或角色；简历写「参与」的经历不要夸大成「负责」「主导」；JD 与简历不匹配时写可迁移能力，不硬凑。
@@ -179,17 +179,18 @@ export function extractCandidateName(resume) {
 export function checkGreeting(text, options = {}) {
   const issues = []
   const hanzi = (text.match(/[\u4e00-\u9fff]/g) ?? []).length
-  if (hanzi < 100) issues.push(`偏短（约 ${hanzi} 个汉字，目标 120–200）`)
+  if (hanzi < (options.matching?.engineering?.gap ? 40 : 100)) issues.push(`偏短（约 ${hanzi} 个汉字，目标 120–200）`)
   if (hanzi > 240) issues.push(`偏长（约 ${hanzi} 个汉字，目标 120–200）`)
   if (options.name && !text.slice(0, 40).includes(options.name)) issues.push('开头 40 字内没有出现姓名，自我介绍没有前置')
-  if (/\d/.test(text.replace(/20\d{2}/g, ''))) issues.push('出现量化数字（百分比/时长/条数/分数等，仅允许 2026 届这类年份）')
+  const numericText = stripVerifiedNumbers(text, options.matching, options.angle).replace(/20\d{2}/g, '').replace(/\b[A-Za-z][A-Za-z0-9.+#_/-]*\d[A-Za-z0-9.+#_/-]*\b/g, '')
+  if (/\d/.test(numericText)) issues.push('数字没有选定原文证据，不能改变指标口径或补写数字')
   if (/[?？]/.test(text)) issues.push('包含问句（打招呼不向 HR 提问）')
   for (const phrase of FORBIDDEN_PHRASES) {
     if (text.includes(phrase)) issues.push(`包含模板句「${phrase}」`)
   }
   if (/[*_`#>|]/.test(text)) issues.push('包含 Markdown/格式符号')
   if (/\d{7,}/.test(text)) issues.push('疑似包含联系方式')
-  return [...issues, ...checkEvidenceCoverage(text, options.matching)]
+  return [...issues, ...checkEvidenceCoverage(text, options.matching), ...checkEngineeringEvidence(text, options.matching, options.angle), ...checkMetricScope(text, options.matching, options.angle)]
 }
 
 /** 第二次生成时附加的修正说明：给出上一版和问题，要求针对性重写。 */
@@ -200,7 +201,7 @@ function revisionNote(draft, issues) {
     `上一版：${draft}`,
     '未通过的检查项：',
     ...issues.map(item => `- ${item}`),
-    '修正要点：第一句就要给出最强匹配点，并把自我介绍压缩成半句放在开头 25 字内（含姓名）；除自我介绍里的年份外正文不出现任何阿拉伯数字；全程用陈述句、不提问；不用「贵司」「期待您的回复」「方便的话」等说法；建议 120–200 个汉字，但事实完整和明确的加分点优先；不要为凑字数编造场景或堆形容词。',
+    '修正要点：第一句就要给出最强匹配点，并把自我介绍压缩成半句放在开头 25 字内（含姓名）；只允许选定原文里核对过的指标、规模及年份，不改变指标口径；全程用陈述句、不提问；不用「贵司」「期待您的回复」「方便的话」等说法；建议 120–200 个汉字，但事实完整和明确的加分点优先；不要为凑字数编造场景或堆形容词。',
   ].join('\n')
 }
 
@@ -217,7 +218,8 @@ function buildUserPrompt(args, jd, style, angle, matching) {
   if (angle !== undefined) {
     lines.push(`【本版侧重点：${angle.id}】`, angle.instruction)
   }
-  if (matching?.facts?.length) lines.push(matchingInstructions(matching))
+  const evidenceInstructions = matchingInstructions(matching, angle)
+  if (evidenceInstructions) lines.push(evidenceInstructions)
   lines.push(
     '【候选人补充信息（可能为空，可按需使用）】',
     extra,
@@ -277,8 +279,10 @@ async function generateOne(llm, route, system, basePrompt, angle, signal, onEven
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
     if (attempt > 1) onEvent({ type: 'variant-retry', angle: label, attempt, issues })
     const userPrompt = attempt === 1 ? basePrompt : `${basePrompt}${revisionNote(draft, issues)}`
-    draft = await streamText(llm, route, system, userPrompt, signal)
-    issues = checkGreeting(draft, { name: extractCandidateName(system.split('<resume>')[1]?.split('</resume>')[0] ?? ''), matching })
+    const originalResume = system.split('<resume>')[1]?.split('</resume>')[0] ?? ''
+    const writingSystem = `${SYSTEM_PROMPT}${writingResume(originalResume, matching, angle)}\n</resume>\n`
+    draft = await streamText(llm, route, writingSystem, userPrompt, signal)
+    issues = checkGreeting(draft, { name: extractCandidateName(system.split('<resume>')[1]?.split('</resume>')[0] ?? ''), matching, angle })
     if (issues.length === 0) {
       const variant = { angle: label, greeting: draft, checksPassed: true, attempts: attempt }
       onEvent({ type: 'variant-done', variant })
@@ -443,7 +447,7 @@ async function generateGreeting(ctx, exec, args, onEvent = () => {}) {
   const requested = Number(args?.variants)
   const count = Number.isInteger(requested) ? Math.min(Math.max(requested, 1), ANGLES.length) : ANGLES.length
   // 只想要一版时不加侧重点，直接按通用要求写。
-  const angles = count === 1 ? [undefined] : ANGLES.slice(0, count)
+  let angles = count === 1 ? [undefined] : ANGLES.slice(0, count)
   const llm = ctx.get('llm')
   if (!llm || typeof llm.prepareCall !== 'function') {
     throw new Error('当前 profile 没有可用的 LLM 服务（llm），无法生成打招呼。')
@@ -455,6 +459,7 @@ async function generateGreeting(ctx, exec, args, onEvent = () => {}) {
 
   const resume = prepareResumeContext(safeJd, await loadResume())
   const matching = matchingMetadata(safeJd, resume)
+  angles = engineeringAngles(matching, count) || angles
   const system = `${SYSTEM_PROMPT}${resume}\n</resume>\n`
   const failures = []
 
@@ -782,9 +787,9 @@ export function apply(ctx) {
       + '结合候选人提供的最新简历，生成一条可直接复制到 BOSS 直聘发送的打招呼正文，并原样返回。'
       + '如果用户发的是截图，先把图中的 JD 文字完整转录，再放进 jd 参数调用；'
       + '也可以直接把截图的本地路径传给 imagePath，由工具用支持图片的模型识别后再生成。'
-      + '工具默认返回 3 个侧重点不同的候选版本（项目深度 / 技术广度 / 业务贴合，并列在 variants 里），'
+      + '工具默认返回 3 个候选版本（有工程事实时按任务区分，否则采用项目深度 / 技术广度 / 业务贴合，并列在 variants 里），'
       + '请全部原样展示并标清各版侧重点，便于用户挑选；用户只想要一版时传 variants=1。'
-      + '工具内置自检（字数、禁数字指标、不提问、禁模板句），不合格会自动重写一次。'
+      + '工具内置自检（字数、动作与原文、数字口径、不提问、禁模板句），不合格会自动重写一次。'
       + '若某个版本的 checksPassed 为 false，如实转述它的 issues 并提示用户酌情修改。'
       + '不要改写、扩写或补充未经核实的信息。',
     parameters: PARAMETERS,

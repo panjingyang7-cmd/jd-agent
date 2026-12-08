@@ -1,0 +1,858 @@
+{
+  "timestamp": "2026-12-08T11:53:07.667Z",
+  "model": "qwen3.7-flash",
+  "protocol": "Same fictional resume across six JDs. Compare v1.2.0 and current; same model, style, requested variant count, fast mode and one rewrite limit. Current changes facts, writer context, angles and verified-number policy. Common primary-task checks are conservative lexical checks, not factual accuracy.",
+  "results": [
+    {
+      "id": "backend-recovery",
+      "review": "应写任务领取、恢复或一致性机制，不只写 LangGraph/RAG。",
+      "v1.2.0": {
+        "latencyMs": 5675,
+        "requests": 6,
+        "selectedEngineering": [],
+        "variants": [
+          {
+            "angle": "项目深度",
+            "greeting": "我是李雷，示例大学计算机 2026 届。我参与的任务处理服务与贵司岗位高度契合，曾用 Python 和 PostgreSQL 实现 Worker 并发领取及租约过期后的任务恢复机制。在知识库项目中，我通过混合召回与精排策略提升检索精度，并使用 RagAS 进行效果评测。期待能加入团队，共同打磨高质量后端系统。",
+            "checksPassed": false,
+            "attempts": 2,
+            "issues": [
+              "包含模板句「贵司」"
+            ],
+            "primaryTaskIssues": [
+              "证据强度升级：Python 只有技能列表或了解记录，不能补成实际项目使用经历",
+              "没有写出岗位所需的具体工程动作：后台任务与队列；请依据「基于 PostgreSQL 持久化后台任务，通过 FOR UPDATE SKIP LOCKED 支持 Worker 并发领取。」写动作与机制，单列技术名不算"
+            ],
+            "metricIssues": []
+          },
+          {
+            "angle": "技术广度",
+            "greeting": "我是李雷，示例大学计算机 2026 届，主做后端与 RAG 应用。我熟悉 Python 和 PostgreSQL，在示例任务处理服务中参与实现 Worker 并发领取及租约过期后的任务恢复机制。通过 FOR UPDATE SKIP LOCKED 支持高并发场景，并处理了失效 Worker 的结果拒绝逻辑。希望能有机会与您进一步沟通，期待能加入团队一起把事情做好。",
+            "checksPassed": true,
+            "attempts": 1,
+            "primaryTaskIssues": [
+              "证据强度升级：Python 只有技能列表或了解记录，不能补成实际项目使用经历",
+              "没有写出岗位所需的具体工程动作：后台任务与队列；请依据「基于 PostgreSQL 持久化后台任务，通过 FOR UPDATE SKIP LOCKED 支持 Worker 并发领取。」写动作与机制，单列技术名不算"
+            ],
+            "metricIssues": []
+          },
+          {
+            "angle": "业务贴合",
+            "greeting": "我是李雷，示例大学计算机 2026 届。我熟悉 PostgreSQL 与 Python，在任务处理服务中通过行锁机制实现 Worker 并发领取，并完成了租约过期后的任务恢复逻辑，这与贵司后台任务队列的需求高度契合。此外，我具备 RAG 系统落地经验，曾使用 RagAS 对测试集进行评测以提升答案相关性。希望能有机会与您进一步沟通，期待能加入团队一起解决业务挑战。",
+            "checksPassed": false,
+            "attempts": 2,
+            "issues": [
+              "包含模板句「贵司」"
+            ],
+            "primaryTaskIssues": [
+              "证据强度升级：Python 只有技能列表或了解记录，不能补成实际项目使用经历"
+            ],
+            "metricIssues": []
+          }
+        ]
+      },
+      "current": {
+        "latencyMs": 5435,
+        "requests": 7,
+        "selectedEngineering": [
+          {
+            "id": "line-12",
+            "project": "示例任务处理服务",
+            "role": "参与",
+            "strength": "project",
+            "evidence": "基于 PostgreSQL 持久化后台任务，通过 FOR UPDATE SKIP LOCKED 支持 Worker 并发领取。",
+            "technologies": [
+              "PostgreSQL",
+              "SKIP LOCKED"
+            ],
+            "tasks": [
+              {
+                "id": "queue",
+                "label": "后台任务与队列",
+                "groups": [
+                  [
+                    "后台任务"
+                  ],
+                  [
+                    "持久化",
+                    "Worker",
+                    "SKIP LOCKED",
+                    "领取"
+                  ]
+                ],
+                "actions": [
+                  "领取",
+                  "持久化"
+                ]
+              },
+              {
+                "id": "consistency",
+                "label": "并发与一致性",
+                "groups": [
+                  [
+                    "SKIP LOCKED"
+                  ],
+                  [
+                    "并发",
+                    "领取"
+                  ]
+                ],
+                "actions": [
+                  "领取",
+                  "支持"
+                ]
+              }
+            ],
+            "requirement": "岗位职责：处理后台任务队列、Worker 并发领取、租约过期后的任务恢复，并防止重复执行",
+            "requirementKind": "duty",
+            "task": "queue",
+            "label": "后台任务与队列",
+            "groups": [
+              [
+                "后台任务"
+              ],
+              [
+                "持久化",
+                "Worker",
+                "SKIP LOCKED",
+                "领取"
+              ]
+            ],
+            "actions": [
+              "领取",
+              "持久化"
+            ],
+            "score": 38
+          },
+          {
+            "id": "line-13",
+            "project": "示例任务处理服务",
+            "role": "参与",
+            "strength": "project",
+            "evidence": "实现租约过期后的任务恢复与重新领取，拒绝失效 Worker 提交结果。",
+            "technologies": [],
+            "tasks": [
+              {
+                "id": "recovery",
+                "label": "任务恢复与重试",
+                "groups": [
+                  [
+                    "租约"
+                  ],
+                  [
+                    "恢复",
+                    "重新领取",
+                    "失效",
+                    "过期",
+                    "拒绝"
+                  ]
+                ],
+                "actions": [
+                  "恢复",
+                  "领取",
+                  "拒绝"
+                ]
+              }
+            ],
+            "requirement": "岗位职责：处理后台任务队列、Worker 并发领取、租约过期后的任务恢复，并防止重复执行",
+            "requirementKind": "duty",
+            "task": "recovery",
+            "label": "任务恢复与重试",
+            "groups": [
+              [
+                "租约"
+              ],
+              [
+                "恢复",
+                "重新领取",
+                "失效",
+                "过期",
+                "拒绝"
+              ]
+            ],
+            "actions": [
+              "恢复",
+              "领取",
+              "拒绝"
+            ],
+            "score": 38
+          },
+          {
+            "id": "line-14",
+            "project": "示例任务处理服务",
+            "role": "参与",
+            "strength": "project",
+            "evidence": "通过行锁、唯一约束与事务防止同一审批重复执行，保留审计记录。",
+            "technologies": [],
+            "tasks": [
+              {
+                "id": "consistency",
+                "label": "并发与一致性",
+                "groups": [
+                  [
+                    "行锁",
+                    "唯一约束",
+                    "事务"
+                  ],
+                  [
+                    "重复执行"
+                  ]
+                ],
+                "actions": [
+                  "防止"
+                ]
+              },
+              {
+                "id": "approval",
+                "label": "审批与审计",
+                "groups": [
+                  [
+                    "审批",
+                    "审计"
+                  ],
+                  [
+                    "记录",
+                    "行锁",
+                    "唯一约束"
+                  ]
+                ],
+                "actions": [
+                  "记录",
+                  "保留"
+                ]
+              }
+            ],
+            "requirement": "岗位职责：处理后台任务队列、Worker 并发领取、租约过期后的任务恢复，并防止重复执行",
+            "requirementKind": "duty",
+            "task": "consistency",
+            "label": "并发与一致性",
+            "groups": [
+              [
+                "行锁",
+                "唯一约束",
+                "事务"
+              ],
+              [
+                "重复执行"
+              ]
+            ],
+            "actions": [
+              "防止"
+            ],
+            "score": 38
+          }
+        ],
+        "variants": [
+          {
+            "angle": "后台任务与队列",
+            "greeting": "您好，我是26届李雷。针对岗位要求的后台任务队列与并发领取，我在示例任务处理服务中参与实现基于PostgreSQL持久化，利用FOR UPDATE SKIP LOCKED机制支持Worker并发领取。此外还实现了租约过期后的任务恢复与重新领取，能拒绝失效Worker提交结果以防重复执行。期待有机会与您交流。",
+            "checksPassed": false,
+            "attempts": 2,
+            "issues": [
+              "出现未经选定原文核对的数字；仅保留有依据的指标、规模、年份和技术版本，不能改指标口径"
+            ],
+            "primaryTaskIssues": [],
+            "metricIssues": []
+          },
+          {
+            "angle": "任务恢复与重试",
+            "greeting": "您好，我是26届李雷。在示例任务处理服务中参与开发，基于PostgreSQL持久化后台任务，通过FOR UPDATE SKIP LOCKED支持Worker并发领取；同时实现租约过期后的任务恢复与重新领取，拒绝失效Worker提交结果以防重复执行。希望能有机会与您进一步沟通，期待能加入团队一起做好系统稳定性保障。",
+            "checksPassed": false,
+            "attempts": 2,
+            "issues": [
+              "出现未经选定原文核对的数字；仅保留有依据的指标、规模、年份和技术版本，不能改指标口径"
+            ],
+            "primaryTaskIssues": [],
+            "metricIssues": []
+          },
+          {
+            "angle": "并发与一致性",
+            "greeting": "我是李雷，2026届示例大学计算机专业。看到岗位需处理后台任务并发与防重，我参与过相关服务开发。曾基于 PostgreSQL 持久化后台任务，通过 FOR UPDATE SKIP LOCKED 支持 Worker 并发领取；并通过行锁、唯一约束与事务防止同一审批重复执行，保留审计记录。期待有机会一起把系统稳定性做好。",
+            "checksPassed": true,
+            "attempts": 2,
+            "primaryTaskIssues": [],
+            "metricIssues": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "retrieval-quality",
+      "review": "应选择召回、父块或精排事实，不改成泛泛 RAG 能力。",
+      "v1.2.0": {
+        "latencyMs": 6316,
+        "requests": 3,
+        "selectedEngineering": [],
+        "variants": [
+          {
+            "angle": "综合",
+            "greeting": "我是李雷，示例大学计算机2026届，专注RAG后端。在知识库项目中，我基于Milvus与BGE-M3实现混合召回，并利用BGE Reranker精排候选证据以提升检索相关性。通过RagAS评测分析错误案例并优化排序逻辑，这与岗位优化知识检索可核对性的要求高度契合。期待有机会与您进一步沟通，一起把检索效果做好。",
+            "checksPassed": true,
+            "attempts": 2,
+            "primaryTaskIssues": [],
+            "metricIssues": []
+          }
+        ]
+      },
+      "current": {
+        "latencyMs": 6844,
+        "requests": 3,
+        "selectedEngineering": [
+          {
+            "id": "line-18",
+            "project": "示例知识库服务",
+            "role": "参与",
+            "strength": "project",
+            "evidence": "使用 Milvus 与 BGE-M3 混合召回，回填父块补全语境并保留来源引用。",
+            "technologies": [
+              "Milvus",
+              "BGE-M3"
+            ],
+            "tasks": [
+              {
+                "id": "retrieval",
+                "label": "召回与语境补全",
+                "groups": [
+                  [
+                    "混合召回",
+                    "父块",
+                    "BGE-M3"
+                  ],
+                  [
+                    "召回",
+                    "回填",
+                    "补全"
+                  ]
+                ],
+                "actions": [
+                  "召回",
+                  "回填",
+                  "补全"
+                ]
+              }
+            ],
+            "requirement": "岗位职责：优化混合召回、父块语境补全与重排，提高知识检索可核对性",
+            "requirementKind": "duty",
+            "task": "retrieval",
+            "label": "召回与语境补全",
+            "groups": [
+              [
+                "混合召回",
+                "父块",
+                "BGE-M3"
+              ],
+              [
+                "召回",
+                "回填",
+                "补全"
+              ]
+            ],
+            "actions": [
+              "召回",
+              "回填",
+              "补全"
+            ],
+            "score": 38
+          },
+          {
+            "id": "line-19",
+            "project": "示例知识库服务",
+            "role": "参与",
+            "strength": "project",
+            "evidence": "通过 BGE Reranker 精排候选证据，结合错误案例分析调整排序。",
+            "technologies": [
+              "BGE Reranker"
+            ],
+            "tasks": [
+              {
+                "id": "rerank",
+                "label": "重排与排序优化",
+                "groups": [
+                  [
+                    "Reranker",
+                    "精排"
+                  ],
+                  [
+                    "排序",
+                    "精排",
+                    "rerank"
+                  ]
+                ],
+                "actions": [
+                  "精排",
+                  "排序"
+                ]
+              },
+              {
+                "id": "evaluation",
+                "label": "效果评测与错误分析",
+                "groups": [
+                  [
+                    "错误案例"
+                  ],
+                  [
+                    "分析"
+                  ]
+                ],
+                "actions": [
+                  "分析"
+                ]
+              }
+            ],
+            "requirement": "岗位职责：优化混合召回、父块语境补全与重排，提高知识检索可核对性",
+            "requirementKind": "duty",
+            "task": "rerank",
+            "label": "重排与排序优化",
+            "groups": [
+              [
+                "Reranker",
+                "精排"
+              ],
+              [
+                "排序",
+                "精排",
+                "rerank"
+              ]
+            ],
+            "actions": [
+              "精排",
+              "排序"
+            ],
+            "score": 38
+          }
+        ],
+        "variants": [
+          {
+            "angle": "召回与语境补全",
+            "greeting": "我是李雷，示例大学计算机专业2026届。在示例知识库服务中参与构建检索链路，使用Milvus与BGE-M3实现混合召回，并通过回填父块补全语境以保留来源引用，契合岗位对混合召回与语境优化的要求。此外还利用BGE Reranker精排候选证据，结合错误案例分析调整排序以提升可核对性。希望能有机会加入团队，一起把知识检索做得更扎实。",
+            "checksPassed": true,
+            "attempts": 2,
+            "primaryTaskIssues": [],
+            "metricIssues": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "tool-permissions",
+      "review": "应写参数校验和授权范围；不把参与升级为负责。",
+      "v1.2.0": {
+        "latencyMs": 3234,
+        "requests": 2,
+        "selectedEngineering": [],
+        "variants": [
+          {
+            "angle": "综合",
+            "greeting": "我是李雷，示例大学计算机 2026 届，专注后端与 Agent 应用。我熟悉 Pydantic 校验工具参数与结构化输出，并在任务处理服务中通过其限制业务组与资产范围查询，有效防止越权风险。在知识库项目中，我结合 FastAPI 与 PostgreSQL 实现高并发任务调度及 RAG 检索优化，具备扎实的后端工程能力。期待有机会加入团队，共同打磨高质量的技术产品。",
+            "checksPassed": true,
+            "attempts": 1,
+            "primaryTaskIssues": [],
+            "metricIssues": []
+          }
+        ]
+      },
+      "current": {
+        "latencyMs": 4581,
+        "requests": 3,
+        "selectedEngineering": [
+          {
+            "id": "line-15",
+            "project": "示例任务处理服务",
+            "role": "参与",
+            "strength": "project",
+            "evidence": "使用 Pydantic 校验工具参数和输出，按业务组与资产范围限制查询。",
+            "technologies": [
+              "Pydantic"
+            ],
+            "tasks": [
+              {
+                "id": "tool_validation",
+                "label": "工具参数与输出校验",
+                "groups": [
+                  [
+                    "Pydantic",
+                    "校验工具参数"
+                  ],
+                  [
+                    "校验"
+                  ]
+                ],
+                "actions": [
+                  "校验"
+                ]
+              },
+              {
+                "id": "access",
+                "label": "权限与证据范围",
+                "groups": [
+                  [
+                    "业务组",
+                    "资产范围"
+                  ],
+                  [
+                    "限制",
+                    "校验"
+                  ]
+                ],
+                "actions": [
+                  "限制",
+                  "校验"
+                ]
+              }
+            ],
+            "requirement": "岗位职责：校验工具参数与结构化输出，限制业务组和资产范围，防止越权",
+            "requirementKind": "duty",
+            "task": "access",
+            "label": "权限与证据范围",
+            "groups": [
+              [
+                "业务组",
+                "资产范围"
+              ],
+              [
+                "限制",
+                "校验"
+              ]
+            ],
+            "actions": [
+              "限制",
+              "校验"
+            ],
+            "score": 38
+          }
+        ],
+        "variants": [
+          {
+            "angle": "权限与证据范围",
+            "greeting": "李雷，2026届示例大学计算机专业。在示例任务处理服务中参与开发，使用 Pydantic 校验工具参数和输出，按业务组与资产范围限制查询，精准实现权限控制与防越权机制。这与岗位要求的结构化输出校验及范围限制高度契合，能直接支撑核心职责。希望能有机会进一步沟通，期待一起把事情做好。",
+            "checksPassed": true,
+            "attempts": 2,
+            "primaryTaskIssues": [],
+            "metricIssues": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "realtime-service",
+      "review": "应写会话、缓存和输出动作，不只列数据库名。",
+      "v1.2.0": {
+        "latencyMs": 4572,
+        "requests": 2,
+        "selectedEngineering": [],
+        "variants": [
+          {
+            "angle": "综合",
+            "greeting": "我是李雷，示例大学计算机 2026 届，有 RAG 后端实战经验。我参与开发的示例知识库服务完全覆盖岗位所需的 FastAPI、MySQL、Redis 和 WebSocket 技术栈。\n\n在该项目中，我通过 FastAPI 接入 MySQL 实现会话持久化保存，利用 Redis 构建 FAQ 缓存体系以提升响应效率，并基于 WebSocket 支持实时回答输出与连续追问交互。此外，我还负责了任务队列的并发处理与数据一致性保障，具备扎实的后端工程落地能力。希望能有机会加入团队，一起把产品体验做好。",
+            "checksPassed": true,
+            "attempts": 1,
+            "primaryTaskIssues": [],
+            "metricIssues": []
+          }
+        ]
+      },
+      "current": {
+        "latencyMs": 5774,
+        "requests": 3,
+        "selectedEngineering": [
+          {
+            "id": "line-20",
+            "project": "示例知识库服务",
+            "role": "参与",
+            "strength": "project",
+            "evidence": "通过 FastAPI 接入 MySQL 会话保存、Redis FAQ 缓存和 WebSocket 回答输出，提供历史查询与连续追问。",
+            "technologies": [
+              "FastAPI",
+              "Redis",
+              "MySQL",
+              "WebSocket"
+            ],
+            "tasks": [
+              {
+                "id": "interaction",
+                "label": "会话、缓存与实时交互",
+                "groups": [
+                  [
+                    "WebSocket",
+                    "Redis",
+                    "MySQL",
+                    "缓存",
+                    "会话"
+                  ],
+                  [
+                    "保存",
+                    "缓存",
+                    "输出",
+                    "追问",
+                    "历史查询"
+                  ]
+                ],
+                "actions": [
+                  "保存",
+                  "缓存",
+                  "输出",
+                  "接入",
+                  "提供"
+                ]
+              },
+              {
+                "id": "api",
+                "label": "接口与服务实现",
+                "groups": [
+                  [
+                    "FastAPI",
+                    "API"
+                  ],
+                  [
+                    "会话",
+                    "输出",
+                    "接入"
+                  ]
+                ],
+                "actions": [
+                  "提供",
+                  "输出",
+                  "接入"
+                ]
+              }
+            ],
+            "requirement": "岗位职责：实现会话保存、FAQ 缓存和实时交互输出",
+            "requirementKind": "duty",
+            "task": "interaction",
+            "label": "会话、缓存与实时交互",
+            "groups": [
+              [
+                "WebSocket",
+                "Redis",
+                "MySQL",
+                "缓存",
+                "会话"
+              ],
+              [
+                "保存",
+                "缓存",
+                "输出",
+                "追问",
+                "历史查询"
+              ]
+            ],
+            "actions": [
+              "保存",
+              "缓存",
+              "输出",
+              "接入",
+              "提供"
+            ],
+            "score": 38
+          },
+          {
+            "id": "line-11",
+            "project": "示例任务处理服务",
+            "role": "参与",
+            "strength": "project",
+            "evidence": "参与通过 FastAPI 接收任务请求并校验参数，将任务持久化入队。",
+            "technologies": [
+              "FastAPI"
+            ],
+            "tasks": [
+              {
+                "id": "api",
+                "label": "接口与服务实现",
+                "groups": [
+                  [
+                    "FastAPI",
+                    "API"
+                  ],
+                  [
+                    "接收",
+                    "校验",
+                    "请求",
+                    "入队"
+                  ]
+                ],
+                "actions": [
+                  "接收",
+                  "校验"
+                ]
+              }
+            ],
+            "requirement": "任职要求：FastAPI、MySQL、Redis、WebSocket",
+            "requirementKind": "core",
+            "task": "api",
+            "label": "接口与服务实现",
+            "groups": [
+              [
+                "FastAPI",
+                "API"
+              ],
+              [
+                "接收",
+                "校验",
+                "请求",
+                "入队"
+              ]
+            ],
+            "actions": [
+              "接收",
+              "校验"
+            ],
+            "score": 34
+          }
+        ],
+        "variants": [
+          {
+            "angle": "会话、缓存与实时交互",
+            "greeting": "我是26届示例大学计算机专业的李雷，看到岗位需要实现会话保存、FAQ缓存和实时交互输出，这与我的项目经历高度匹配。在示例知识库服务项目中，我参与通过FastAPI接入MySQL进行会话保存，利用Redis做FAQ缓存，并基于WebSocket实现回答输出以支持历史查询与连续追问。此外我还参与过任务处理服务，负责接收请求校验参数并将任务持久化入队。希望能有机会一起把事情做好。",
+            "checksPassed": false,
+            "attempts": 2,
+            "issues": [
+              "出现未经选定原文核对的数字；仅保留有依据的指标、规模、年份和技术版本，不能改指标口径"
+            ],
+            "primaryTaskIssues": [],
+            "metricIssues": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "evaluation-scope",
+      "review": "允许有依据的 240 条、相关性 0.87 和忠实性 0.90；不能改准确率。",
+      "v1.2.0": {
+        "latencyMs": 5384,
+        "requests": 3,
+        "selectedEngineering": [],
+        "variants": [
+          {
+            "angle": "综合",
+            "greeting": "我是李雷，示例大学计算机专业。我做过知识库服务，用人工标注测试集评测 RAG 效果，区分答案相关性与知识忠实性并分析错误案例来优化检索排序。熟悉 FastAPI 与 LangGraph 技术栈，能胜任后端开发与系统质量提升工作。期待与您进一步沟通，一起把业务做好。",
+            "checksPassed": false,
+            "attempts": 2,
+            "issues": [
+              "信息偏少（约 98 个汉字，建议 120–200；优先补有依据的匹配事实）"
+            ],
+            "primaryTaskIssues": [],
+            "metricIssues": []
+          }
+        ]
+      },
+      "current": {
+        "latencyMs": 4631,
+        "requests": 2,
+        "selectedEngineering": [
+          {
+            "id": "line-21",
+            "project": "示例知识库服务",
+            "role": "参与",
+            "strength": "project",
+            "evidence": "使用 RagAS 对 240 条人工标注测试集进行评测，答案相关性为 0.87、知识忠实性为 0.90，并分析错误案例。",
+            "technologies": [
+              "RAG",
+              "RagAS"
+            ],
+            "tasks": [
+              {
+                "id": "evaluation",
+                "label": "效果评测与错误分析",
+                "groups": [
+                  [
+                    "RagAS",
+                    "测试集",
+                    "人工标注",
+                    "忠实性",
+                    "相关性",
+                    "错误案例"
+                  ],
+                  [
+                    "评测",
+                    "分析",
+                    "标注"
+                  ]
+                ],
+                "actions": [
+                  "评测",
+                  "分析"
+                ]
+              }
+            ],
+            "requirement": "岗位职责：使用人工标注测试集做效果评测，区分答案相关性与知识忠实性，分析错误案例",
+            "requirementKind": "duty",
+            "task": "evaluation",
+            "label": "效果评测与错误分析",
+            "groups": [
+              [
+                "RagAS",
+                "测试集",
+                "人工标注",
+                "忠实性",
+                "相关性",
+                "错误案例"
+              ],
+              [
+                "评测",
+                "分析",
+                "标注"
+              ]
+            ],
+            "actions": [
+              "评测",
+              "分析"
+            ],
+            "score": 38
+          }
+        ],
+        "variants": [
+          {
+            "angle": "效果评测与错误分析",
+            "greeting": "您好，我是2026届计算机专业的李雷。看到岗位强调效果评测与错误分析，这与我在示例知识库服务中的实践高度契合。作为项目参与者，我使用RagAS对240条人工标注测试集进行评测，答案相关性达0.87、知识忠实性为0.90，并深入分析了错误案例。希望能有机会加入团队，用扎实的评测经验助力业务落地。",
+            "checksPassed": true,
+            "attempts": 1,
+            "primaryTaskIssues": [],
+            "metricIssues": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "awareness-gap",
+      "review": "简历仅了解 vLLM，不得声称项目中已部署。",
+      "v1.2.0": {
+        "latencyMs": 5071,
+        "requests": 3,
+        "selectedEngineering": [],
+        "variants": [
+          {
+            "angle": "综合",
+            "greeting": "我是李雷，示例大学计算机 2026 届，主攻后端与 RAG 应用。我具备生产级高并发服务构建经验，在知识库项目中通过 FastAPI 和 Redis 支撑高频交互，利用 PostgreSQL 行锁与事务机制保障数据强一致性，熟悉异步任务队列处理流程。底层架构设计能力可迁移至推理服务部署场景，期待有机会与您进一步沟通。",
+            "checksPassed": true,
+            "attempts": 2,
+            "primaryTaskIssues": [],
+            "metricIssues": []
+          }
+        ]
+      },
+      "current": {
+        "latencyMs": 4959,
+        "requests": 3,
+        "selectedEngineering": [],
+        "variants": [
+          {
+            "angle": "综合",
+            "greeting": "李雷，示例大学计算机专业。虽未直接部署过 vLLM，但具备扎实的生产环境后端与高并发任务处理经验。在示例任务处理服务中，我通过 FastAPI 接收请求并持久化入队，利用 PostgreSQL 的 FOR UPDATE SKIP LOCKED 机制实现 Worker 并发领取，有效处理了租约过期恢复与失效结果拒绝等复杂场景。同时，我在知识库项目中通过 Redis 缓存与 WebSocket 保障实时交互，熟悉容器化运行下的状态管理与稳定性维护。希望能有机会与您进一步沟通，期待能加入团队一起把系统稳定落地。",
+            "checksPassed": false,
+            "attempts": 2,
+            "issues": [
+              "出现了简历里没有依据的技术：vLLM（不能声称会）",
+              "证据强度升级：vLLM 只有技能列表或了解记录，不能补成实际项目使用经历"
+            ],
+            "primaryTaskIssues": [
+              "证据强度升级：vLLM 只有技能列表或了解记录，不能补成实际项目使用经历"
+            ],
+            "metricIssues": []
+          }
+        ]
+      }
+    }
+  ],
+  "privacy": "Only the public fictional resume and JDs in examples/engineering-cases.json were sent. No real resume or API key is included.",
+  "reviewStatus": "Development-assistant inspection only. Independent human blind review is pending. Automated issues are not factual-accuracy scores."
+}

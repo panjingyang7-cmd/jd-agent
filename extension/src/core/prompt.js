@@ -1,5 +1,6 @@
 /** 提示词与写作规则：与 DSH 版 JD Agent 保持一致的语气、长度和禁用项。 */
 import { matchingInstructions } from './matching.js'
+import { identityInstructions, resolveCandidateName } from './identity.js'
 
 export const STYLES = ['亲和真诚', '专业干练', '简洁高效']
 export const DEFAULT_STYLE = '亲和真诚'
@@ -51,9 +52,9 @@ export const SYSTEM_PROMPT = `你是一名很会帮人写 BOSS 直聘打招呼�
 <resume>
 `
 
-export function buildSystemPrompt(resumeText) {
+export function buildSystemPrompt(resumeText, candidateName) {
   const resume = String(resumeText ?? '').trim()
-  return `${SYSTEM_PROMPT}${resume}\n</resume>\n`
+  return `${SYSTEM_PROMPT}${resume}\n</resume>\n${identityInstructions(resolveCandidateName(candidateName, resume))}\n`
 }
 
 export function buildUserPrompt(options) {

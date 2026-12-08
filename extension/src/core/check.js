@@ -1,5 +1,6 @@
 /** 生成结果的自检规则：把提示词里的硬约束变成可验证的代码规则。 */
 import { checkEvidenceCoverage, checkEngineeringEvidence, checkMetricScope, stripVerifiedNumbers, hasUnsupportedClaim } from './matching.js'
+import { checkCandidateIdentity } from './identity.js'
 
 export const FORBIDDEN_PHRASES = [
   '贵司',
@@ -62,12 +63,7 @@ export function checkGreeting(text, options = {}) {
   if (hanzi < (options.matching?.engineering?.gap ? 40 : MIN_HANZI)) issues.push(`信息偏少（约 ${hanzi} 个汉字，优先补有依据的事实；匹配不足时可简短诚实说明）`)
   if (hanzi > MAX_HANZI) issues.push(`偏长（约 ${hanzi} 个汉字，建议 120–200；保留重点匹配事实，删空话）`)
 
-  const head = text.slice(0, 40)
-  if (name) {
-    if (!head.includes(name)) issues.push('开头 40 字内没有出现姓名，自我介绍没有前置')
-  } else if (!/我是/.test(head)) {
-    issues.push('开头 40 字内没有完成自我介绍（建议以「我是……」开头）')
-  }
+  issues.push(...checkCandidateIdentity(text, name))
 
   if (forbiddenKeywords.length > 0) {
     const lowered = text.toLowerCase()

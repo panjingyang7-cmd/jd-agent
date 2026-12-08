@@ -1,4 +1,5 @@
 /** Pure task-oriented evidence selection. Mirrored into jd-agent/ for standalone packaging. */
+import { extractCandidateName } from './identity.js'
 const TASKS = [
   { id: 'queue', label: '后台任务与队列', terms: /任务队列|后台任务|异步任务|任务调度|任务入队|task queue/i, details: [['入队', '队列', '后台任务', '异步任务', 'task queue'], ['持久化', 'Worker', 'SKIP LOCKED', '领取', '调度']], actions: ['入队', '领取', '调度', '持久化', '处理'] },
   { id: 'recovery', label: '任务恢复与重试', terms: /租约|超时恢复|任务恢复|故障恢复|失败重试|重试机制|容错|retry|lease/i, details: [['租约', '超时', '重试', '故障', 'retry', 'lease'], ['恢复', '重新领取', '失效', '过期', '重试', '拒绝']], actions: ['恢复', '领取', '拒绝', '重试', '处理'] },
@@ -137,10 +138,11 @@ export function writingResume(resume, plan, angle) {
   const selected = variantEvidence(plan, angle)
   if (!selected.length && !plan?.engineering?.gap) return resume
   let education = false
-  const identity = String(resume).split('\n').filter((line, index) => {
+  const name = extractCandidateName(resume)
+  const identity = [...(name ? [`姓名：${name}`] : []), ...String(resume).split('\n').filter((line, index) => {
     if (/^##\s/.test(line)) education = /教育|education/i.test(line)
     return education || /^#\s|^(?:姓名|学校|专业|学历|届别|求职方向)\s*[:：]/.test(line) || (index < 3 && /^[\u4e00-\u9fff]{2,4}[，,|｜]/.test(line.trim()))
-  }).slice(0, 12).map(line => line.slice(0, 200))
+  }).slice(0, 12).map(line => line.slice(0, 200))]
   if (!selected.length) return [...identity, '【相关技能声明，不据此补项目细节】', ...(plan.engineering.declared || []).map(fact => fact.evidence),
     '【可保留的项目概述】', ...(plan.engineering.related || []).map(fact => `项目：${fact.project || '相关经历'}；角色：${fact.role}\n${fact.evidence}`),
     '【已核对的其他优先事实】', ...(plan.facts || []).map(fact => fact.evidence)].join('\n')

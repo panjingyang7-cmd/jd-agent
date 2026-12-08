@@ -85,6 +85,11 @@ try {
   assert.deepEqual(await readDrafts(page),[])
   assert.equal(await page.evaluate(`${panel}.getElementById('jdInput').value`),'')
   checks.push('explicit clear is not resurrected after refresh')
+  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `if(location.pathname === '/panel.html') { const key='jdagent.view:'+(new URLSearchParams(location.search).get('tab') || 'default'); const view={jd:'虚构岗位',jdAtGeneration:'虚构岗位',results:[{angle:'综合',greeting:${JSON.stringify('我是XXX，参与虚构任务服务开发。')},checksPassed:true}]}; localStorage.setItem(key,JSON.stringify(view)); }` })
+  await page.send('Page.reload',{ignoreCache:true})
+  await ready(page,1)
+  assert.ok(await page.evaluate(`${panel}.getElementById('results').innerText.includes('姓名占位符')`))
+  checks.push('restored historical placeholder drafts are marked for review')
   await writeFile('build/persistence-check.json',JSON.stringify({fictional:true,modelCalls:'local fixed replies only',checks},null,2)+'\n')
   console.log('Persistence browser checks passed:',JSON.stringify(checks))
 } catch(error) {

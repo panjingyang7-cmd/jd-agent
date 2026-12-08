@@ -1,6 +1,6 @@
 {
   "name": "@local/jd-agent",
-  "version": "1.3.0",
+  "version": "1.3.2",
   "private": true,
   "type": "module",
   "description": "Turn a pasted job description plus the candidate's resume into a ready-to-send BOSS Zhipin greeting.",
@@ -14,6 +14,7 @@
     "index.js",
     "matching.js",
     "engineering.js",
+    "identity.js",
     "client.js",
     "resume.example.md",
     "cordis.patch.yml",

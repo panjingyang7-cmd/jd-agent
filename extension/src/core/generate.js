@@ -5,6 +5,7 @@ import { checkGreeting, normalizeGreeting } from './check.js'
 import { chatCompletion } from './llm.js'
 import { extractAnchors } from './anchors.js'
 import { MATCHING_VERSION, matchingContext, matchingMetadata, prepareResumeContext, engineeringAngles, writingResume } from './matching.js'
+import { resolveCandidateName } from './identity.js'
 
 const MAX_ATTEMPTS = 2
 
@@ -72,6 +73,7 @@ export async function generateVariants(options) {
 
   const safeJd = cleanJd.length > MAX_JD_CHARS ? `${cleanJd.slice(0, MAX_JD_CHARS)}\n……（JD 过长，已截断）` : cleanJd
   const rawResume = String(resumeText).trim()
+  const candidateName = resolveCandidateName(settings.name, rawResume)
   const safeResume = prepareResumeContext(safeJd, rawResume)
   const safeCount = Math.min(Math.max(Number(count) || 3, 1), ANGLES.length)
 
@@ -116,8 +118,8 @@ export async function generateVariants(options) {
       generateOne({
         angle,
         basePrompt: angle ? buildUserPrompt({ ...promptOptions, angle }) : basePrompt,
-        systemPrompt: buildSystemPrompt(writingResume(safeResume, anchors, angle)),
-        settings,
+        systemPrompt: buildSystemPrompt(writingResume(safeResume, anchors, angle), candidateName),
+        settings: { ...settings, name: candidateName },
         anchors,
         signal,
         onEvent,

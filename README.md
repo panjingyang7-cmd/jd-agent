@@ -75,7 +75,7 @@ npm run check
 npm run pack:extension
 ```
 
-最后一条生成 `dist/jd-agent-extension-1.3.1.zip`，解压后选择包含 `manifest.json` 的目录加载。
+最后一条生成 `dist/jd-agent-extension-1.3.2.zip`，解压后选择包含 `manifest.json` 的目录加载。
 
 ## 数据去哪里
 

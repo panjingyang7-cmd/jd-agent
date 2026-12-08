@@ -13,6 +13,7 @@
 7. `src/core/generate.js`：并行生成 1–3 版；每版不通过最多重写一次；返回成功草稿与请求失败项。
 8. `src/core/check.js`：字数、问句、模板词、联系方式、关键词规则。`checksPassed` 只代表这些规则通过。
 9. `src/core/store.js` / `viewStore.js`：本地设置与面板草稿，扩展使用 `chrome.storage.local`，预览使用 `localStorage`；兼容迁移旧会话草稿。每版完成即存档，写入与清除按顺序执行。Key 并非加密存储。
+10. `src/core/identity.js`：从设置或完整简历确定姓名，在工程事实精简后仍明确传给写作模型；独立姓名行和占位符检查与 DSH 共享。
 
 `node scripts/check-persistence.mjs` 使用独立无头 Chrome 和本地固定模拟回复，验证关闭重开、宿主 DOM 重建、刷新、页面跳转、新标签页、重新生成及部分完成时切页、主动清空后的恢复行为。可通过 `JD_BROWSER_PATH` 指定浏览器路径；不调用真实模型，结果写入被忽略的 `build/persistence-check.json`。
 

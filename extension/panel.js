@@ -16,6 +16,7 @@ import { generateVariants } from './src/core/generate.js'
 import { listModels, originPattern, testConnection, testVision, transcribeImage } from './src/core/llm.js'
 import { ANGLES, TRANSCRIBE_PROMPT } from './src/core/prompt.js'
 import { clearSavedView, loadSavedView, saveView } from './src/core/viewStore.js'
+import { resolveCandidateName, checkCandidateIdentity } from './src/core/identity.js'
 
 const $ = (id) => document.getElementById(id)
 const esc = (value) =>
@@ -59,7 +60,13 @@ async function init() {
       const view = restored.view
       if (typeof view.jd === 'string') state.jd = view.jd
       if (view.page && typeof view.page === 'object') state.page = { ...state.page, ...view.page }
-      if (Array.isArray(view.results)) state.results = view.results
+      if (Array.isArray(view.results)) {
+        const name = resolveCandidateName(state.settings.name, state.resume?.text)
+        state.results = view.results.map(variant => {
+          const identityIssues = checkCandidateIdentity(variant.greeting, name)
+          return identityIssues.length ? { ...variant, checksPassed: false, issues: [...new Set([...(variant.issues || []), ...identityIssues])] } : variant
+        })
+      }
       if (view.anchors && Array.isArray(view.anchors.keywords)) state.anchors = view.anchors
       state.jdAtGeneration = typeof view.jdAtGeneration === 'string' ? view.jdAtGeneration : ''
       state.restoredScope = restored.scope

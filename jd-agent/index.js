@@ -9,6 +9,8 @@
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { matchingMetadata, matchingInstructions, checkEvidenceCoverage, prepareResumeContext, engineeringAngles, writingResume, checkEngineeringEvidence, checkMetricScope, stripVerifiedNumbers } from './matching.js'
+import { extractCandidateName, identityInstructions, checkCandidateIdentity } from './identity.js'
+export { extractCandidateName } from './identity.js'
 
 export const name = 'jd-agent'
 /** `llm` 与 `agentDefaultModel` 按需读取，缺失时给出可读错误而不是让插件整体不激活。 */
@@ -167,21 +169,12 @@ const FORBIDDEN_PHRASES = ['贵司', '期待您的回复', '方便的话', '想�
  * 代码级自检：把提示词里的硬约束变成可验证规则。
  * 返回问题列表；空列表表示通过。届别年份（20xx）允许，其余数字视为量化指标。
  */
-/** 从常见简历标题或姓名字段读取姓名；无法明确识别时不猜测。 */
-export function extractCandidateName(resume) {
-  const field = resume.match(/^\s*(?:[-*]\s*)?(?:\*\*)?姓名(?:\*\*)?\s*[：:]\s*([\u4e00-\u9fff]{2,4})(?=\s|[，,|｜]|$)/m)
-  if (field) return field[1]
-  const heading = resume.match(/^\s*#\s+([\u4e00-\u9fff]{2,4})(?=\s|[|｜]|$)/m)
-  if (heading && !['个人简历', '我的简历', '求职简历'].includes(heading[1])) return heading[1]
-  return ''
-}
-
 export function checkGreeting(text, options = {}) {
   const issues = []
   const hanzi = (text.match(/[\u4e00-\u9fff]/g) ?? []).length
   if (hanzi < (options.matching?.engineering?.gap ? 40 : 100)) issues.push(`偏短（约 ${hanzi} 个汉字，目标 120–200）`)
   if (hanzi > 240) issues.push(`偏长（约 ${hanzi} 个汉字，目标 120–200）`)
-  if (options.name && !text.slice(0, 40).includes(options.name)) issues.push('开头 40 字内没有出现姓名，自我介绍没有前置')
+  issues.push(...checkCandidateIdentity(text, options.name))
   const numericText = stripVerifiedNumbers(text, options.matching, options.angle).replace(/20\d{2}/g, '').replace(/\b[A-Za-z][A-Za-z0-9.+#_/-]*\d[A-Za-z0-9.+#_/-]*\b/g, '')
   if (/\d/.test(numericText)) issues.push('数字没有选定原文证据，不能改变指标口径或补写数字')
   if (/[?？]/.test(text)) issues.push('包含问句（打招呼不向 HR 提问）')
@@ -280,7 +273,7 @@ async function generateOne(llm, route, system, basePrompt, angle, signal, onEven
     if (attempt > 1) onEvent({ type: 'variant-retry', angle: label, attempt, issues })
     const userPrompt = attempt === 1 ? basePrompt : `${basePrompt}${revisionNote(draft, issues)}`
     const originalResume = system.split('<resume>')[1]?.split('</resume>')[0] ?? ''
-    const writingSystem = `${SYSTEM_PROMPT}${writingResume(originalResume, matching, angle)}\n</resume>\n`
+    const writingSystem = `${SYSTEM_PROMPT}${writingResume(originalResume, matching, angle)}\n</resume>\n${identityInstructions(extractCandidateName(originalResume))}\n`
     draft = await streamText(llm, route, writingSystem, userPrompt, signal)
     issues = checkGreeting(draft, { name: extractCandidateName(system.split('<resume>')[1]?.split('</resume>')[0] ?? ''), matching, angle })
     if (issues.length === 0) {
@@ -457,7 +450,9 @@ async function generateGreeting(ctx, exec, args, onEvent = () => {}) {
     throw new Error('找不到可用模型：当前 Session 和 profile 默认模型都未配置。请在设置中选择模型后重试。')
   }
 
-  const resume = prepareResumeContext(safeJd, await loadResume())
+  const originalResume = await loadResume()
+  const candidateName = extractCandidateName(originalResume)
+  const resume = `${candidateName ? `姓名：${candidateName}\n` : ''}${prepareResumeContext(safeJd, originalResume)}`
   const matching = matchingMetadata(safeJd, resume)
   angles = engineeringAngles(matching, count) || angles
   const system = `${SYSTEM_PROMPT}${resume}\n</resume>\n`

@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 import { connect } from '../dev/cdp.mjs'
 import assert from 'node:assert/strict'
 
-const output = resolve('docs/assets')
+const output = resolve('docs/assets/testing')
 await mkdir(output, { recursive: true })
 await mkdir('build', { recursive: true })
 const profile = await mkdtemp(resolve('build/demo-profile-'))

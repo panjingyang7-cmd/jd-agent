@@ -34,7 +34,9 @@
 
 ## 当前验证边界
 
-`npm test` 使用受控模型回复和文件样例，不访问真实服务。`npm run demo:capture` 验证本地模拟页面的浏览器流程。两者都不能证明所有服务商、真实简历格式、招聘页面版本兼容。
+`npm test` 使用受控模型回复和文件样例，不访问真实服务。`npm run demo:capture` 验证本地模拟页面的浏览器流程，截图写入 `docs/assets/testing/`。两者都不能证明所有服务商、真实简历格式、招聘页面版本兼容。
+
+产品文档中的原生实拍独立保存在 `docs/assets/live/`，来源、遮挡和已有输出的限制见 [真实使用记录](REAL_USAGE.md)。拍摄源图只留在被忽略的本机目录；模拟脚本不覆盖实拍素材。
 
 内置 `extension/vendor/` 是第三方代码，已用 `.gitattributes` 标记为 vendored；GitHub 语言统计可能异步更新，代码比例不是个人工作量证明。
 

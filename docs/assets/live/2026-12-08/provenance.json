@@ -1,0 +1,144 @@
+{
+  "captured_on": "2026-12-08",
+  "extension_version": "1.5.0",
+  "environment": "installed extension in Microsoft Edge on BOSS Zhipin",
+  "source": "native app screenshots of existing real user inputs and generated drafts",
+  "consent": "owner approved publication of real pages and generated results after redaction",
+  "new_model_calls_for_capture": 0,
+  "ui_or_text_rewritten": false,
+  "limitations": "Existing drafts have no per-request provider trace; current configuration cannot establish their model version, latency or token cost.",
+  "panels": [
+    {
+      "file": "compose.png",
+      "source_sha256": "8836010c0d8beaa49daa50ed5951bcf10987c2706b7e0035a1b086c078f85f64",
+      "sha256": "b649540349f744a8dc6d02554471742a3fce24a807aeab79affa6006a4ba3850",
+      "crop": [
+        853,
+        180,
+        1257,
+        891
+      ],
+      "opaque_masks": [
+        [
+          44,
+          183,
+          302,
+          208
+        ]
+      ]
+    },
+    {
+      "file": "review.png",
+      "source_sha256": "710e4155239e67c75b0c7d39dfb0ba04dc11d9ebb3bfacb39a40a862084b711c",
+      "sha256": "9fbe0d59a03bc10e9b608f35a696a3a8e2ffbba386e817a2ab645e4ab6ae35d2",
+      "crop": [
+        853,
+        180,
+        1257,
+        891
+      ],
+      "opaque_masks": []
+    },
+    {
+      "file": "drafts.png",
+      "source_sha256": "36991fdaba868a1843c0b0d65250704988f6d844bbfeb3045d47abd188a28d2c",
+      "sha256": "4dd63a6e088c6effd41cade3b5d240c0a8cb2af8225732c7e0493180ddbfc826",
+      "crop": [
+        853,
+        180,
+        1257,
+        891
+      ],
+      "opaque_masks": [
+        [
+          101,
+          341,
+          152,
+          361
+        ],
+        [
+          121,
+          579,
+          187,
+          602
+        ]
+      ]
+    },
+    {
+      "file": "evidence.png",
+      "source_sha256": "35fcb35fc4239d6dc38ad3bed451f44912f006b1b4adca2e2f2a1aa2f0801a78",
+      "sha256": "9224003cf55e87354c01b0b84d43caa72d47276e5ddd9757fdfe1a802f301031",
+      "crop": [
+        853,
+        180,
+        1257,
+        891
+      ],
+      "opaque_masks": []
+    },
+    {
+      "file": "settings.png",
+      "source_sha256": "df9d0f7b0cf6aee982dc5b710f24b41e0db695959d5215318019baf407db83a2",
+      "sha256": "09df68cc723d2e93e61b790494fa909b99d001e9313e9f0a50d0df5612627fd2",
+      "crop": [
+        853,
+        180,
+        1257,
+        891
+      ],
+      "opaque_masks": [
+        [
+          39,
+          395,
+          299,
+          431
+        ],
+        [
+          39,
+          542,
+          353,
+          575
+        ]
+      ]
+    }
+  ],
+  "context_crop": [
+    0,
+    40,
+    1257,
+    891
+  ],
+  "context_opaque_masks": [
+    [
+      0,
+      135,
+      432,
+      1384
+    ],
+    [
+      432,
+      135,
+      852,
+      202
+    ],
+    [
+      432,
+      248,
+      852,
+      1384
+    ],
+    [
+      1138,
+      84,
+      1279,
+      134
+    ],
+    [
+      897,
+      363,
+      1155,
+      388
+    ]
+  ],
+  "overview": "two native cropped panel states with captions outside screenshots; not continuous video"
+}

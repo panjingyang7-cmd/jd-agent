@@ -1,7 +1,7 @@
 """Assemble captured UI steps into a GIF. Optional authoring dependency: Pillow."""
 from pathlib import Path
 from PIL import Image
-assets = Path(__file__).resolve().parent.parent / "docs" / "assets"
+assets = Path(__file__).resolve().parent.parent / "docs" / "assets" / "testing"
 names = ["demo-01-resume.png", "setup-model.png", "demo-02-jd.png", "demo-03-results.png", "demo-04-fill.png"]
 frames = []
 for name in names:

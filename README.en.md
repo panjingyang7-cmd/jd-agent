@@ -1,78 +1,76 @@
 # JD Agent
 
-Turn your resume and a job description into editable, fact-grounded recruiter greetings in Chinese.
+### Recruiter greetings grounded in your resume, inside the job page.
 
-[Download extension](https://github.com/panjingyang7-cmd/jd-agent/releases/latest) · [中文说明](README.md) · [Privacy](PRIVACY.md) · [Contributing](CONTRIBUTING.md)
+Polishing one message is straightforward. Repeating the surrounding work across jobs is harder: prepare the JD, choose relevant experience, restate constraints, review unsupported claims, and bring the draft back to the recruiter conversation.
 
-A Chrome / Edge extension for BOSS Zhipin, with an additional DeepSeek Harness (DSH) plugin. Bring your own OpenAI-compatible model endpoint. No backend deployment required.
+**JD Agent connects that workflow inside BOSS Zhipin: reuse your resume, read the current job, select source evidence, review drafts, and decide what to send.**
 
-![Fictional-data walkthrough with fixed mock replies](docs/assets/demo.gif)
+[Download](https://github.com/panjingyang7-cmd/jd-agent/releases/latest) · [中文](README.md) · [Installation](docs/INSTALL.md) · [Real usage evidence](docs/REAL_USAGE.md) · [Design rationale](docs/WHY_JD_AGENT.md)
 
-This 30-second step-by-step screenshot animation shows the real local preview, fictional resumes and jobs, and fixed mock replies. It is not a measurement of model quality, latency or cost. [Reproduce it](docs/DEMO.md).
+Chrome / Edge extension · Bring your own OpenAI-compatible endpoint · No backend deployment · MIT
 
-Maintained by [panjingyang7-cmd](https://github.com/panjingyang7-cmd). The initial implementation was developed with DeepSeek assistance; tests and limitations are documented publicly.
+![Actual Edge extension with a real job and existing real drafts; identifying details redacted](docs/assets/live/2026-12-08/overview.png)
 
-## Features
+*Captured on 2026-12-08 in Edge, extension v1.5.0. This collage shows two interface states with existing real inputs and drafts. Screenshots were cropped and privacy-redacted; UI and output text were not rewritten. [Provenance and case review](docs/REAL_USAGE.md).*
 
-- Parse PDF, DOCX, TXT and Markdown resumes locally.
-- Paste a JD, transcribe a screenshot with a vision model, or read the current job page.
-- Read a visible job-detail scope, choose explicitly when multiple regions are ambiguous, and review duties, requirements and omitted-content notices. Long inputs preserve core sections before company background. [Scope and limits](docs/PAGE_READING.md).
-- Generate one to three drafts from different angles.
-- Separate input and draft workspaces, a persistent generate action, optional section review without nested section scrolling, and numbered draft cards with evidence kept below the results.
-- Check resume evidence, template phrases, length and other writing constraints. Review all AI output before use.
-- Copy or insert a draft into the chat input; you send it yourself.
-- Keep completed drafts across navigation, refresh and browser restarts using extension-local storage; clear them from the panel or settings.
+## Why use this instead of asking a language model directly?
+
+**The model supplies the writing capability. JD Agent turns it into a repeatable job-specific workflow.**
+
+| Work | Direct model conversation | Built into JD Agent |
+| --- | --- | --- |
+| Resume and current job context | Files and conversations can reuse information; you manage the current page and job changes | Locally stored resume, scoped job reading, paste and screenshot transcription |
+| Relevant evidence | Ask for matching experience and inspect omissions | Candidate evidence selected before writing, with JD conditions and resume quotes available for review |
+| Constraints and review | Define requirements, review responses, and ask for revisions | Per-draft checks and at most one rewrite; remaining issues stay visible |
+| Use and continuity | Copy and organize drafts between applications | Compare, copy or fill in-page; completed drafts survive refresh and navigation |
+
+A general model can perform many of these steps with suitable prompts and tools. The product benefit is that the steps are already arranged around the recruiting page.
+
+**Choose JD Agent** when repeatedly reviewing jobs and wanting reusable inputs, visible evidence and retained drafts. **A direct model conversation is a good fit** for an occasional rewrite, career discussion, long resume revision, or when you do not want an API setup.
+
+## Workflow
+
+1. Upload a PDF, DOCX, TXT or Markdown resume; inspect the parsed text.
+2. Read a visible job detail, paste its text, or transcribe a screenshot. Resolve ambiguous regions yourself.
+3. Match job tasks and preferences to candidate source evidence, including project actions, papers and awards.
+4. Generate one to three drafts and inspect the checks. A passed rule check is not full factual verification.
+5. Copy or fill the draft into the conversation, edit it and send it yourself.
+
+Project context, participation level, publication status and metric units matter. Related experience does not establish every target requirement. [Engineering evidence](docs/ENGINEERING_MATCHING.md) · [Preferred facts](docs/MATCHING.md)
+
+## Evidence you can inspect
+
+- **Actual usage:** screenshots from the installed extension and existing real drafts, including specific mistakes requiring human correction. [Case review](docs/REAL_USAGE.md)
+- **Live model comparisons:** historical runs on public synthetic inputs, with original responses, requests, latency and failures. [Evaluation index](docs/EVALUATION.md)
+- **Development regressions:** fictional fixtures and fixed replies for extraction, navigation and persistence. [Development demo](docs/DEVELOPMENT_DEMO.md)
+
+These are different kinds of evidence. No independent user blind review or recruiter reply-rate study has been completed; screenshots do not establish superior model quality.
 
 ## Install
 
-1. Download `jd-agent-extension-VERSION.zip` from the [latest release](https://github.com/panjingyang7-cmd/jd-agent/releases/latest) and extract it.
-2. Open `chrome://extensions` or `edge://extensions` and enable Developer mode.
-3. Choose **Load unpacked** and select the folder directly containing `manifest.json`. For a source ZIP, select its `extension/` subfolder.
-4. Refresh a BOSS Zhipin page and click **JD** in the bottom right.
-5. Configure your endpoint, API key and model ID. Add your resume and a job description.
+1. Download the extension ZIP from the [latest release](https://github.com/panjingyang7-cmd/jd-agent/releases/latest) and extract it to a stable folder.
+2. Open `chrome://extensions` or `edge://extensions`, enable Developer mode, then load the folder directly containing `manifest.json`.
+3. Refresh a BOSS Zhipin page, open JD, and configure your endpoint, API key and text model.
+4. Add your resume and one JD. Start with one draft, review it, then copy or fill it.
 
-Chrome / Edge 116+ required. Screenshot transcription requires a vision model. Model API fees may apply. The extension is currently distributed as an unpacked extension, not through browser stores.
+Chrome / Edge 116+ required. Distribution currently uses Developer mode; the extension is not in browser stores. Screenshot transcription needs an image-capable model. [Full guide](docs/INSTALL.md) · [Extension manual](extension/README.md) · [DSH plugin](jd-agent/README.md)
 
-## Develop
+## Data and cost
 
-Node.js 22+, no npm dependencies:
+Resume parsing, page reading and draft storage are local. Generation sends selected resume context and the JD to your configured provider; screenshot transcription also sends the image. There is no author-operated backend or analytics. Local API-key storage is not an encrypted vault.
+
+Model extraction, additional drafts and rewrites can add requests and provider charges. Start with one draft. The extension does not send recruiter messages or make job applications automatically. [Privacy](PRIVACY.md)
+
+## Develop and contribute
 
 ```sh
-npm run demo
-# Open http://127.0.0.1:8080/dev/mock-zhipin.html
-npm test
-npm run check
-npm run pack:extension
+npm run verify
+npm run verify -- --browser
 ```
 
-Click the fictional-sample button on the mock page. No API key is needed. The mock endpoint returns fixed sample text, not a live model response. For the DSH plugin, copy `jd-agent/resume.example.md` to `jd-agent/resume.md` and replace the fictional example with your own resume. Never commit that file.
+Node.js 22+, Python 3.10+, no npm dependencies. Real captures and development fixtures use separate asset directories. [Architecture](docs/ARCHITECTURE.md) · [Publishing](PUBLISHING.md) · [Contributing](CONTRIBUTING.md)
 
-## Task-oriented engineering evidence in v1.3
+Report missed facts, misread jobs and inflated claims with identifying information removed. If this workflow is useful to you, a star helps others discover it.
 
-The same resume is matched to job tasks before writing: queue recovery and concurrency for backend roles, retrieval and reranking for search roles, or sessions, caches and streaming for interaction roles. Evidence retains project context, participation and familiarity level. Selected facts drive dynamic writing angles; a framework list alone does not satisfy coverage.
-
-Verified metrics retain their original labels and units. Familiarity-only records cannot become production experience, and explicit negative statements are treated separately from positive claims. [How it works and known limits](docs/ENGINEERING_MATCHING.md) · [Six-job live comparison and remaining failures](docs/evaluation/engineering-v1.3.0.md).
-
-## Evidence-first matching in v1.2
-
-JD preferences are paired with resume quotes before writing. Explicit publication, author-role, competition, open-source and certification evidence takes priority over generic technology lists. Key facts are checked in every variant, with preferred facts checked in the opening two sentences. Missing facts can trigger one rewrite; failed checks remain visible.
-
-Published, accepted and submitted papers are distinct. Coauthors cannot become first authors; an ordinary conference paper is not automatically an excellent paper, a top-tier venue, or SCI/EI indexed. The suggested length is now 120–200 Chinese characters, prioritizing factual density. [Strategy and limitations](docs/MATCHING.md) · [Live comparison, including failures](docs/evaluation/matching-v1.2.0.md).
-
-## Evidence and evaluation
-
-Ten fictional cases cover matched, partly matched and mismatched jobs, including misleading JD instructions. `npm run eval:prepare` lists them without network access. An explicit live comparison runner records single-call and project-pipeline outputs using the same model and writing constraints. A [first real-model comparison](docs/evaluation/qwen3.7-flash-2026-12-08.md) is published, including raw output and failures. Independent human scoring is **not yet completed**. The run exposed role inflation, unsupported claims and conservative keyword false positives. No claim of improved recruiter response rates is made. See the [evaluation protocol](docs/EVALUATION.md).
-
-Offline tests cover authentication errors, empty replies, timeouts, cancellation, rewrite limits, partial failures, resume errors and evidence checks. A separate isolated-browser script validates the mock upload/read/generate/fill flow. These checks do not prove real-site or provider compatibility.
-
-## Privacy and scope
-
-Resume parsing is local. Generation sends your resume and JD to your chosen model provider; screenshot transcription sends the screenshot. Settings and API keys are stored in your local browser profile, not an encrypted vault. There is no author-operated backend or analytics. See [Privacy](PRIVACY.md).
-
-Not affiliated with BOSS Zhipin. No automatic sending or job applications. No promises about reply rates or job outcomes.
-
-## Contribute
-
-Issues and pull requests are welcome. Remove personal data and API keys from reports. If this helps you, consider giving the project a star.
-
-MIT license; bundled PDF.js retains its Apache-2.0 license.
+[MIT](LICENSE); bundled PDF.js retains its Apache-2.0 license. Not affiliated with BOSS Zhipin.

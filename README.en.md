@@ -71,6 +71,8 @@ npm run verify -- --browser
 
 Node.js 22+, Python 3.10+, no npm dependencies. Real captures and development fixtures use separate asset directories. [Architecture](docs/ARCHITECTURE.md) · [Publishing](PUBLISHING.md) · [Contributing](CONTRIBUTING.md)
 
+Near-term priorities are factual matching and writing accuracy, followed by measured cost reductions under the same quality requirements, then additional features. The [roadmap and acceptance criteria (Chinese)](docs/ROADMAP.md) describe planned work, not capabilities already shipped.
+
 Report missed facts, misread jobs and inflated claims with identifying information removed. If this workflow is useful to you, a star helps others discover it.
 
 [MIT](LICENSE); bundled PDF.js retains its Apache-2.0 license. Not affiliated with BOSS Zhipin.

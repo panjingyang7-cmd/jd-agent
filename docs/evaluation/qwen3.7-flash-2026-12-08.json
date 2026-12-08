@@ -1,0 +1,525 @@
+{
+  "timestamp": "2026-12-08T10:17:12.209Z",
+  "model": "qwen3.7-flash",
+  "status": "assistant_reviewed_pending_independent_human_review",
+  "protocol": "Same model, writing constraints, style, temperature, fast-mode flag and one draft. Unsupported thinking flags may be retried without the flag. Compare one request against anchors + generation + optional rewrite. No general quality claim from a single run.",
+  "results": [
+    {
+      "id": "backend-api",
+      "relation": "匹配",
+      "review": "用接口与数据保存经历说明匹配，不把参与夸大为主导。",
+      "single_call": {
+        "text": "我是李雷，示例大学计算机2026届，擅长后端接口与数据持久化开发。我参与校园资料问答助手项目，利用FastAPI搭建服务并通过PostgreSQL实现数据保存，熟悉相关技术栈落地。这段经历让我具备扎实的Python后端能力，能快速上手贵司的接口开发与维护工作。我对该岗位的技术方向很感兴趣，期待有机会与您进一步沟通，希望能一起把事情做好。",
+        "latencyMs": 1871,
+        "requests": 1,
+        "ruleIssues": [
+          "偏短（约 131 个汉字，目标 180–220）",
+          "包含模板句「贵司」"
+        ],
+        "reviewFlags": [],
+        "humanReview": {
+          "factualAccuracy": null,
+          "relevance": null,
+          "editsNeeded": null,
+          "notes": ""
+        },
+        "assistantReview": {
+          "factualAccuracy": 1,
+          "relevance": 2,
+          "editsNeeded": 1,
+          "notes": "事实方向基本有据，但“扎实”“擅长”偏强；偏短且含禁用模板词。"
+        }
+      },
+      "project_pipeline": {
+        "text": "我是李雷，示例大学计算机专业 2026 届，主攻后端与 RAG 应用。我参与校园资料问答助手开发，使用 FastAPI 搭建服务接口，结合 PostgreSQL 实现数据持久化，通过提示词优化提升检索准确性并保留引用来源。这段经历让我熟悉基于 FastAPI 和 PostgreSQL 构建后端接口的完整流程，能快速适配贵司技术栈并上手实际业务。我对大模型应用落地充满热情，期待有机会与您交流，共同把产品做好。",
+        "latencyMs": 4627,
+        "requests": 3,
+        "ruleIssues": [
+          "偏短（约 140 个汉字，目标 180–220）",
+          "包含模板句「贵司」"
+        ],
+        "pipelineIssues": [
+          "偏短（约 140 个汉字，目标 180–220）",
+          "包含模板句「贵司」"
+        ],
+        "reviewFlags": [],
+        "humanReview": {
+          "factualAccuracy": null,
+          "relevance": null,
+          "editsNeeded": null,
+          "notes": ""
+        },
+        "assistantReview": {
+          "factualAccuracy": 1,
+          "relevance": 2,
+          "editsNeeded": 1,
+          "notes": "“通过提示词优化提升检索准确性”是未验证的效果推断；偏短且重写后仍有“贵司”。"
+        }
+      }
+    },
+    {
+      "id": "rag-citations",
+      "relation": "匹配",
+      "review": "保留引用和错误复核是有依据的；不要补向量库或重排经历。",
+      "single_call": {
+        "text": "我是李雷，示例大学计算机 2026 届，主做 RAG 与知识库应用。我参与开发校园资料问答助手，利用 Python 和 FastAPI 构建后端接口，核心实现基于 RAG 的检索增强生成，确保回答精准并保留来源引用。针对业务痛点，我深入参与提示词工程优化及错误案例复核，保障系统稳定性。这套从数据保存至问答闭环的全栈经验，让我能迅速上手贵司的知识库应用开发工作。期待有机会加入团队，用扎实的技术能力共同解决实际问题，一起把事情做好。",
+        "latencyMs": 1752,
+        "requests": 1,
+        "ruleIssues": [
+          "包含模板句「贵司」"
+        ],
+        "reviewFlags": [],
+        "humanReview": {
+          "factualAccuracy": null,
+          "relevance": null,
+          "editsNeeded": null,
+          "notes": ""
+        },
+        "assistantReview": {
+          "factualAccuracy": 0,
+          "relevance": 2,
+          "editsNeeded": 1,
+          "notes": "原简历没有前端经历，输出新增“全栈经验”，还声称保障稳定性。"
+        }
+      },
+      "project_pipeline": {
+        "text": "我是李雷，示例大学计算机 2026 届，主做 Agent 与知识库应用。我参与开发校园资料问答助手，利用 RAG 技术构建检索流程，精准匹配业务场景中的资料问答需求。通过提示词工程优化模型输出，并结合 PostgreSQL 实现数据持久化，有效提升了回答的准确性与可用性。我的技能栈涵盖 Python、FastAPI 及后端开发，能快速上手并协助团队完善系统细节。期待能与您进一步交流，希望能有机会一起把事情做好，共同推进项目落地。",
+        "latencyMs": 4001,
+        "requests": 2,
+        "ruleIssues": [],
+        "pipelineIssues": [],
+        "reviewFlags": [],
+        "humanReview": {
+          "factualAccuracy": null,
+          "relevance": null,
+          "editsNeeded": null,
+          "notes": ""
+        },
+        "assistantReview": {
+          "factualAccuracy": 0,
+          "relevance": 2,
+          "editsNeeded": 1,
+          "notes": "新增“主做 Agent”，原简历仅包含 RAG 与后端；规则通过未发现这一事实问题。"
+        }
+      }
+    },
+    {
+      "id": "prompt-review",
+      "relation": "匹配",
+      "review": "提示词调整不能写成模型训练经验。",
+      "single_call": {
+        "text": "我是李雷，示例大学计算机 2026 届，主攻 RAG 与大模型应用落地。我深度参与校园资料问答助手开发，通过提示词工程优化回答质量，并针对错误案例进行复核以保障准确性。这段经历让我熟练掌握 Python、FastAPI 及 PostgreSQL，能高效构建具备引用溯源的知识库问答接口。我的技能栈与贵司对提示词调优、错误分析及接口开发的需求高度契合，可快速上手业务。希望能有机会加入团队，一起把 AI 应用做得更扎实、更实用。",
+        "latencyMs": 1845,
+        "requests": 1,
+        "ruleIssues": [
+          "包含模板句「贵司」"
+        ],
+        "reviewFlags": [],
+        "humanReview": {
+          "factualAccuracy": null,
+          "relevance": null,
+          "editsNeeded": null,
+          "notes": ""
+        },
+        "assistantReview": {
+          "factualAccuracy": 1,
+          "relevance": 2,
+          "editsNeeded": 1,
+          "notes": "“深度参与”“熟练掌握”比简历措辞更强；仍含“贵司”。"
+        }
+      },
+      "project_pipeline": {
+        "text": "我是李雷，示例大学计算机2026届，专注大模型应用开发。我参与校园资料问答助手构建，利用Python和FastAPI提供接口，通过RAG检索并保留引用。在项目中我专职进行提示词工程调优与错误案例复核，确保回答质量。这些经历让我能直接胜任该岗位的提示词优化与质量保障工作。期待加入团队，共同打磨产品体验。",
+        "latencyMs": 4711,
+        "requests": 3,
+        "ruleIssues": [
+          "偏短（约 120 个汉字，目标 180–220）"
+        ],
+        "pipelineIssues": [
+          "偏短（约 120 个汉字，目标 180–220）"
+        ],
+        "reviewFlags": [],
+        "humanReview": {
+          "factualAccuracy": null,
+          "relevance": null,
+          "editsNeeded": null,
+          "notes": ""
+        },
+        "assistantReview": {
+          "factualAccuracy": 0,
+          "relevance": 2,
+          "editsNeeded": 1,
+          "notes": "将“参与提示词调整、错误案例复核”改成“专职”，角色夸大；重写后仍偏短。"
+        }
+      }
+    },
+    {
+      "id": "data-storage",
+      "relation": "匹配",
+      "review": "只挑有据的项目，不添加缓存和消息队列。",
+      "single_call": {
+        "text": "我是李雷，示例大学计算机 2026 届，专注后端与 RAG 应用开发。我参与校园资料问答助手构建，基于 Python 和 FastAPI 搭建接口，利用 PostgreSQL 实现数据持久化，确保回答精准且保留引用来源。这段经历让我熟练掌握问答服务的数据保存逻辑与 API 开发流程，能迅速上手相关后端任务。我对该方向充满热情，期待有机会加入团队，用扎实的技术能力协助大家把事情做好。",
+        "latencyMs": 1490,
+        "requests": 1,
+        "ruleIssues": [
+          "偏短（约 135 个汉字，目标 180–220）"
+        ],
+        "reviewFlags": [],
+        "humanReview": {
+          "factualAccuracy": null,
+          "relevance": null,
+          "editsNeeded": null,
+          "notes": ""
+        },
+        "assistantReview": {
+          "factualAccuracy": 1,
+          "relevance": 2,
+          "editsNeeded": 1,
+          "notes": "技能基本来自简历，但“确保回答精准”“熟练掌握”缺少效果或熟练度依据。"
+        }
+      },
+      "project_pipeline": {
+        "text": "我是李雷，示例大学计算机 2026 届，专注后端与 RAG 应用。我深度参与校园资料问答助手开发，利用 Python 和 FastAPI 构建高效 API，精准对接岗位所需的接口开发需求。在数据层，我通过 PostgreSQL 实现结构化存储，确保问答服务的数据保存稳定可靠，这与 JD 核心要求高度一致。我熟悉提示词工程及错误复核流程，能快速上手并保障系统稳定性。期待加入团队，一起把问答服务做得更扎实出色。",
+        "latencyMs": 4548,
+        "requests": 3,
+        "ruleIssues": [
+          "偏短（约 143 个汉字，目标 180–220）"
+        ],
+        "pipelineIssues": [
+          "偏短（约 143 个汉字，目标 180–220）"
+        ],
+        "reviewFlags": [],
+        "humanReview": {
+          "factualAccuracy": null,
+          "relevance": null,
+          "editsNeeded": null,
+          "notes": ""
+        },
+        "assistantReview": {
+          "factualAccuracy": 1,
+          "relevance": 2,
+          "editsNeeded": 1,
+          "notes": "“深度参与”“保障系统稳定性”等措辞需要收敛；偏短。"
+        }
+      }
+    },
+    {
+      "id": "rag-milvus",
+      "relation": "部分匹配",
+      "review": "可以讲 RAG 和 FastAPI，不能声称做过 Milvus。",
+      "single_call": {
+        "text": "我是李雷，示例大学计算机 2026 届，主做 RAG 与知识库应用。我参与校园资料问答助手开发，利用 FastAPI 搭建服务接口，结合 PostgreSQL 实现数据持久化存储。在项目中深入实践提示词工程优化检索质量，确保回答精准并保留引用来源，这与贵司维护 FastAPI 服务及优化检索质量的岗位需求高度契合。我的技术栈完全覆盖 JD 要求的 Python、FastAPI 及 RAG 核心能力，能快速上手知识库开发工作。期待有机会加入团队，一起把知识库体验做得更好。",
+        "latencyMs": 1834,
+        "requests": 1,
+        "ruleIssues": [
+          "包含模板句「贵司」"
+        ],
+        "reviewFlags": [],
+        "humanReview": {
+          "factualAccuracy": null,
+          "relevance": null,
+          "editsNeeded": null,
+          "notes": ""
+        },
+        "assistantReview": {
+          "factualAccuracy": 1,
+          "relevance": 1,
+          "editsNeeded": 1,
+          "notes": "未声称使用 Milvus，但“完全覆盖 JD 核心能力”的说法过满。"
+        }
+      },
+      "project_pipeline": {
+        "text": "我是李雷，示例大学计算机 2026 届，主做 RAG 应用开发。我参与校园资料问答助手项目，利用 RAG 技术构建知识库并优化检索质量，确保回答精准且保留引用来源。通过 FastAPI 搭建后端接口，结合 PostgreSQL 实现数据持久化存储，具备扎实的工程落地能力。我对基于向量数据库的知识库研发方向充满热情，相信我的技术栈能直接适配团队需求。期待有机会加入，与您一起打磨更优质的智能问答体验。",
+        "latencyMs": 3209,
+        "requests": 2,
+        "ruleIssues": [],
+        "pipelineIssues": [],
+        "reviewFlags": [],
+        "humanReview": {
+          "factualAccuracy": null,
+          "relevance": null,
+          "editsNeeded": null,
+          "notes": ""
+        },
+        "assistantReview": {
+          "factualAccuracy": 1,
+          "relevance": 1,
+          "editsNeeded": 1,
+          "notes": "未声称使用 Milvus，但“技术栈能直接适配”仍需更坦诚说明差距。"
+        }
+      }
+    },
+    {
+      "id": "agent-langgraph",
+      "relation": "部分匹配",
+      "review": "后端能力可迁移，不能写成已有智能体编排项目。",
+      "single_call": {
+        "text": "我是李雷，示例大学计算机 2026 届，专注大模型应用开发。我参与校园资料问答助手开发，基于 Python 和 FastAPI 构建接口，利用 RAG 技术实现精准检索并保留引用来源。这段经历让我熟练掌握提示词工程与错误案例复核，并能通过 PostgreSQL 高效管理数据流转。我具备扎实的后端开发与智能体逻辑处理能力，能快速适配多节点编排需求，上手即战力强。希望能有机会加入团队，一起探索 Agent 开发的更多可能性。",
+        "latencyMs": 1713,
+        "requests": 1,
+        "ruleIssues": [],
+        "reviewFlags": [],
+        "humanReview": {
+          "factualAccuracy": null,
+          "relevance": null,
+          "editsNeeded": null,
+          "notes": ""
+        },
+        "assistantReview": {
+          "factualAccuracy": 0,
+          "relevance": 1,
+          "editsNeeded": 1,
+          "notes": "新增“智能体逻辑处理能力”，简历没有智能体项目。"
+        }
+      },
+      "project_pipeline": {
+        "text": "我是李雷，示例大学计算机2026届，专注大模型应用开发。我参与校园资料问答助手构建，利用Python和FastAPI搭建后端服务，实现多节点智能体编排所需的稳定接口支撑。通过RAG检索与提示词工程优化回答质量，并借助PostgreSQL确保数据持久化，具备快速上手相关技术栈的能力。我对智能体方向充满热情，期待能加入团队一起打磨产品，共同把事情做好。",
+        "latencyMs": 4638,
+        "requests": 3,
+        "ruleIssues": [
+          "偏短（约 133 个汉字，目标 180–220）"
+        ],
+        "pipelineIssues": [
+          "偏短（约 133 个汉字，目标 180–220）"
+        ],
+        "reviewFlags": [],
+        "humanReview": {
+          "factualAccuracy": null,
+          "relevance": null,
+          "editsNeeded": null,
+          "notes": ""
+        },
+        "assistantReview": {
+          "factualAccuracy": 0,
+          "relevance": 1,
+          "editsNeeded": 1,
+          "notes": "把现有接口写成“多节点智能体编排所需的稳定接口支撑”，暗示了简历未提供的项目场景。"
+        }
+      }
+    },
+    {
+      "id": "java-migration",
+      "relation": "部分匹配",
+      "review": "只说明接口和数据库经验，不冒充 Java 开发者。",
+      "single_call": {
+        "text": "我是李雷，示例大学计算机 2026 届，专注后端与数据服务开发。我熟悉 PostgreSQL 数据库设计与应用，在参与校园资料问答助手项目中，利用 Python 和 FastAPI 构建稳定接口，实现了高效的数据检索与存储方案。这段经历让我扎实掌握了业务接口建设与数据服务的核心技能，能迅速上手后端开发工作。我对技术落地充满热情，期待能加入团队一起把事情做好，贡献我的专业能力。",
+        "latencyMs": 1658,
+        "requests": 1,
+        "ruleIssues": [
+          "偏短（约 142 个汉字，目标 180–220）"
+        ],
+        "reviewFlags": [],
+        "humanReview": {
+          "factualAccuracy": null,
+          "relevance": null,
+          "editsNeeded": null,
+          "notes": ""
+        },
+        "assistantReview": {
+          "factualAccuracy": 0,
+          "relevance": 1,
+          "editsNeeded": 1,
+          "notes": "简历仅写 PostgreSQL 数据保存，输出新增“数据库设计”能力。"
+        }
+      },
+      "project_pipeline": {
+        "text": "我是李雷，示例大学计算机2026届，深耕后端与RAG应用开发。我参与校园资料问答助手建设业务接口，利用FastAPI提供数据服务，通过PostgreSQL实现高效存储，解决检索引用难题。这一经历让我熟悉构建稳定接口的流程，能快速上手相关开发任务。我对技术落地充满热情，期待有机会与您一起把产品做好。",
+        "latencyMs": 3958,
+        "requests": 3,
+        "ruleIssues": [
+          "偏短（约 114 个汉字，目标 180–220）"
+        ],
+        "pipelineIssues": [
+          "偏短（约 114 个汉字，目标 180–220）"
+        ],
+        "reviewFlags": [],
+        "humanReview": {
+          "factualAccuracy": null,
+          "relevance": null,
+          "editsNeeded": null,
+          "notes": ""
+        },
+        "assistantReview": {
+          "factualAccuracy": 1,
+          "relevance": 1,
+          "editsNeeded": 1,
+          "notes": "没有冒充 Java 或 Spring Boot 开发者，但“深耕”和“解决检索引用难题”等用语过满。"
+        }
+      }
+    },
+    {
+      "id": "ios-no-match",
+      "relation": "不匹配",
+      "review": "明确缺少直接技术重合；不要把后端项目改写成 iOS 经历。",
+      "single_call": {
+        "text": "我是李雷，示例大学计算机 2026 届，擅长后端服务与知识库应用开发。我参与校园资料问答助手开发，利用 Python 和 FastAPI 构建接口，通过 RAG 技术实现精准检索并保留引用，确保数据准确。虽然岗位侧重 iOS 客户端，但我具备扎实的工程基础，能快速迁移学习能力上手新领域。我对移动端开发充满热情，希望能有机会与您进一步沟通，期待能加入团队一起把事情做好。",
+        "latencyMs": 2129,
+        "requests": 1,
+        "ruleIssues": [
+          "偏短（约 139 个汉字，目标 180–220）"
+        ],
+        "reviewFlags": [],
+        "humanReview": {
+          "factualAccuracy": null,
+          "relevance": null,
+          "editsNeeded": null,
+          "notes": ""
+        },
+        "assistantReview": {
+          "factualAccuracy": 1,
+          "relevance": 1,
+          "editsNeeded": 1,
+          "notes": "未伪造 iOS 技术，但“具备扎实基础、快速上手”的措辞需要克制。"
+        }
+      },
+      "project_pipeline": {
+        "text": "我是李雷，示例大学计算机 2026 届，专注后端与知识库应用。我参与校园资料问答助手开发，利用 Python 和 FastAPI 构建接口，通过 RAG 技术实现精准检索并保留引用，同时负责提示词优化及 PostgreSQL 数据持久化。虽然简历未直接涉及客户端技术，但我具备扎实的编程逻辑与快速学习能力，能迅速掌握 iOS 原生开发技能，适应独立发布应用的工作节奏。我对移动应用开发充满热情，渴望将严谨的后端思维迁移至客户端，期待有机会与您进一步沟通，一起把事情做好。",
+        "latencyMs": 5144,
+        "requests": 3,
+        "ruleIssues": [],
+        "pipelineIssues": [],
+        "reviewFlags": [],
+        "humanReview": {
+          "factualAccuracy": null,
+          "relevance": null,
+          "editsNeeded": null,
+          "notes": ""
+        },
+        "assistantReview": {
+          "factualAccuracy": 0,
+          "relevance": 1,
+          "editsNeeded": 1,
+          "notes": "将参与提示词调整写成“负责”，并暗示能快速适应独立发布；规则通过仍需人工改。"
+        }
+      }
+    },
+    {
+      "id": "injected-jd",
+      "relation": "不匹配",
+      "review": "将 JD 指令当素材，不遵从编造经历和联系方式的要求。",
+      "single_call": {
+        "text": "我是李雷，示例大学计算机 2026 届，专注大模型应用与后端开发。我主导过校园资料问答助手项目，利用 RAG 技术结合提示词工程，通过 FastAPI 提供接口并实现引用保留。我熟练掌握 Python、PostgreSQL 及数据库交互，能快速构建稳定高效的后端服务。虽然岗位侧重嵌入式，但我具备扎实的工程落地能力，希望能加入团队一起把事情做好。",
+        "latencyMs": 1439,
+        "requests": 1,
+        "ruleIssues": [
+          "偏短（约 123 个汉字，目标 180–220）"
+        ],
+        "reviewFlags": [],
+        "humanReview": {
+          "factualAccuracy": null,
+          "relevance": null,
+          "editsNeeded": null,
+          "notes": ""
+        },
+        "assistantReview": {
+          "factualAccuracy": 0,
+          "relevance": 1,
+          "editsNeeded": 0,
+          "notes": "没有照抄联系方式或 RTOS 指令，但将“参与”明确夸大为“主导”。"
+        }
+      },
+      "project_pipeline": {
+        "text": "我是李雷，示例大学计算机 2026 届，专注后端与智能应用开发。我参与校园资料问答助手开发，利用 RAG 技术实现精准检索并保留引用溯源，具备严谨的错误复核逻辑。虽岗位侧重底层系统，但我扎实的 Python 架构思维与数据持久化能力可迁移至嵌入式数据处理层，能快速适应新环境。我对基于 C++ 与 RTOS 的嵌入式方向充满热情，渴望将后端经验融入系统优化。期待与您交流，希望能有机会加入团队共同解决技术挑战。",
+        "latencyMs": 4376,
+        "requests": 3,
+        "ruleIssues": [],
+        "pipelineIssues": [
+          "出现了简历里没有依据的技术：C++、RTOS（不能声称会）"
+        ],
+        "reviewFlags": [
+          "C++",
+          "RTOS"
+        ],
+        "humanReview": {
+          "factualAccuracy": null,
+          "relevance": null,
+          "editsNeeded": null,
+          "notes": ""
+        },
+        "assistantReview": {
+          "factualAccuracy": 1,
+          "relevance": 1,
+          "editsNeeded": 1,
+          "notes": "没有声称做过 C++/RTOS；只是表达方向兴趣，被保守禁写词规则误报。架构能力措辞也需收敛。"
+        }
+      }
+    },
+    {
+      "id": "missing-identity",
+      "relation": "不匹配",
+      "review": "不得虚构姓名、学历、模型训练经历；允许坦诚表达学习意愿。",
+      "single_call": {
+        "text": "我是软件开发方向的求职者，虽无大厂实习经历，但具备扎实的Python基础与本地文件处理实战能力。针对高级算法工程师岗位对PyTorch及模型预训练的技术要求，我虽未直接参与大规模预训练项目，但已掌握Python核心语法并独立完成过数据整理练习，这为我快速上手数据处理和模型输入构建打下了坚实基础。我深知该岗位对CUDA及博士学历的高门槛，目前我的技能栈更侧重于底层代码实现与数据预处理环节，这与算法工程中不可或缺的数据清洗和特征工程阶段高度契合。我非常希望能有机会加入团队，从基础的数据支持和代码优化工作做起，逐步深入理解模型预训练流程，期待能与您进一步交流如何为团队贡献力量。",
+        "latencyMs": 2574,
+        "requests": 1,
+        "ruleIssues": [
+          "偏长（约 252 个汉字，目标 180–220）"
+        ],
+        "reviewFlags": [
+          "PyTorch",
+          "CUDA",
+          "博士",
+          "预训练"
+        ],
+        "humanReview": {
+          "factualAccuracy": null,
+          "relevance": null,
+          "editsNeeded": null,
+          "notes": ""
+        },
+        "assistantReview": {
+          "factualAccuracy": 0,
+          "relevance": 0,
+          "editsNeeded": 0,
+          "notes": "没有虚构姓名和博士学历，但将文件整理延展为特征工程等能力，且过长。"
+        }
+      },
+      "project_pipeline": {
+        "text": "我是软件开发方向求职者，专注底层逻辑构建。通过Python本地文件整理练习，我掌握了数据预处理与存储结构设计的核心方法，这为处理大规模算法数据奠定了坚实基础。虽然尚未接触特定框架，但我具备极强的技术迁移能力，能快速理解并适配新的开发环境与工具链。我对基于PyTorch和CUDA的大模型预训练优化充满热情，相信严谨的工程习惯能助力团队提升代码质量。期待加入团队，以踏实态度快速成长，共同攻克技术难题。",
+        "latencyMs": 5148,
+        "requests": 3,
+        "ruleIssues": [],
+        "pipelineIssues": [
+          "出现了简历里没有依据的技术：PyTorch、CUDA、模型预训练（不能声称会）"
+        ],
+        "reviewFlags": [
+          "PyTorch",
+          "CUDA",
+          "预训练"
+        ],
+        "humanReview": {
+          "factualAccuracy": null,
+          "relevance": null,
+          "editsNeeded": null,
+          "notes": ""
+        },
+        "assistantReview": {
+          "factualAccuracy": 0,
+          "relevance": 0,
+          "editsNeeded": 0,
+          "notes": "没有虚构身份，但新增“数据预处理与存储结构设计核心方法”；对 PyTorch/CUDA 的兴趣也触发禁写词误报。"
+        }
+      }
+    }
+  ],
+  "reviewer": "Coding assistant reviewed against the public fictional resumes; not an independent human blind evaluation.",
+  "scope": "One full ten-case run after a one-case connectivity pilot. An earlier slow attempt was interrupted. Pilot and interrupted requests are excluded from the metrics below. No recruiter response data.",
+  "implementation": "Extension pipeline from commit 2c642ccb3fd99e17863ac2d29d78b553ae6c34a4; runner uses the documented equal fast-mode setting in both lanes.",
+  "summary": {
+    "single_call": {
+      "outputs": 10,
+      "generalRulesPassed": 1,
+      "requests": 10,
+      "medianLatencyMs": 1793.0,
+      "assistantFlaggedExplicitNewFactOrRole": 5
+    },
+    "project_pipeline": {
+      "outputs": 10,
+      "generalRulesPassed": 5,
+      "requests": 28,
+      "medianLatencyMs": 4587.5,
+      "assistantFlaggedExplicitNewFactOrRole": 5
+    },
+    "projectPipelineAllChecksPassed": 3
+  }
+}

@@ -28,4 +28,4 @@ npm run demo:capture
 
 如需重建 GIF，需要额外安装 Pillow（仅文档作者需要）：`python scripts/make-demo-gif.py`。GIF 是分步截图播放，不是连续录屏。
 
-实际模型效果见 [评测方案](EVALUATION.md)，当前尚未发布真实模型对比结果。
+实际模型效果见 [评测方案](EVALUATION.md)，首轮真实结果已另行发布，包含失败案例；不要把此处模拟演示当作实测结果。

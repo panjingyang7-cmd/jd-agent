@@ -46,7 +46,7 @@ Click the fictional-sample button on the mock page. No API key is needed. The mo
 
 ## Evidence and evaluation
 
-Ten fictional cases cover matched, partly matched and mismatched jobs, including misleading JD instructions. `npm run eval:prepare` lists them without network access. An explicit live comparison runner records single-call and project-pipeline outputs using the same model and writing constraints. Real-model comparisons and human scoring are **not yet completed**. No claim of improved recruiter response rates is made. See the [evaluation protocol](docs/EVALUATION.md).
+Ten fictional cases cover matched, partly matched and mismatched jobs, including misleading JD instructions. `npm run eval:prepare` lists them without network access. An explicit live comparison runner records single-call and project-pipeline outputs using the same model and writing constraints. A [first real-model comparison](docs/evaluation/qwen3.7-flash-2026-12-08.md) is published, including raw output and failures. Independent human scoring is **not yet completed**. The run exposed role inflation, unsupported claims and conservative keyword false positives. No claim of improved recruiter response rates is made. See the [evaluation protocol](docs/EVALUATION.md).
 
 Offline tests cover authentication errors, empty replies, timeouts, cancellation, rewrite limits, partial failures, resume errors and evidence checks. A separate isolated-browser script validates the mock upload/read/generate/fill flow. These checks do not prove real-site or provider compatibility.
 

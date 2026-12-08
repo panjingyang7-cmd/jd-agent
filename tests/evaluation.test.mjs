@@ -18,11 +18,13 @@ test('evaluation preparation is offline and never prints configured keys', async
 
 test('explicit live runner records both paths using only an isolated local stub', async () => {
   let requests = 0
+  const payloads = []
   const server = createServer(async (req, res) => {
     requests++
     let body = ''
     for await (const chunk of req) body += chunk
     const payload = JSON.parse(body)
+    payloads.push(payload)
     const content = JSON.stringify(payload.messages).includes('招聘 JD 与简历匹配分析助手')
       ? JSON.stringify({ keywords: [{ term: 'FastAPI', supported: true, evidence: '用 Python 和 FastAPI 提供接口' }] })
       : '我是李雷。' + '参与后端开发并整理接口文档。'.repeat(14)
@@ -32,7 +34,7 @@ test('explicit live runner records both paths using only an isolated local stub'
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
   try {
     const { stdout } = await execute(process.execPath, ['scripts/evaluate.mjs', '--live', '--case', 'backend-api'], {
-      env: { ...process.env, JD_EVAL_BASE_URL: `http://127.0.0.1:${server.address().port}/v1`, JD_EVAL_MODEL: 'script-test', JD_EVAL_API_KEY: 'test-only-secret' }, timeout: 20000,
+      env: { ...process.env, JD_EVAL_BASE_URL: `http://127.0.0.1:${server.address().port}/v1`, JD_EVAL_MODEL: 'qwen3-script-test', JD_EVAL_API_KEY: 'test-only-secret' }, timeout: 20000,
     })
     const file = stdout.match(/Saved (build\/evaluation\/\S+\.json)/)?.[1]
     assert.ok(file)
@@ -46,5 +48,6 @@ test('explicit live runner records both paths using only an isolated local stub'
     assert.equal(report.results[0].single_call.requests, 1)
     assert.ok(report.results[0].project_pipeline.requests >= 2)
     assert.ok(requests >= 3)
+    assert.ok(payloads.every(payload => payload.enable_thinking === false), 'Both comparison paths must use the same thinking flag')
   } finally { await new Promise(resolve => server.close(resolve)) }
 })

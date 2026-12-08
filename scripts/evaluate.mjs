@@ -23,7 +23,7 @@ const model = process.env.JD_EVAL_MODEL || localConfig.model
 const baseURL = process.env.JD_EVAL_BASE_URL || localConfig.baseURL
 const apiKey = process.env.JD_EVAL_API_KEY || localConfig.apiKey || ''
 if (!model || !baseURL) throw new Error('Set JD_EVAL_BASE_URL and JD_EVAL_MODEL. Set JD_EVAL_API_KEY for a remote provider.')
-const settings = { baseURL, apiKey, model, fastMode: false, jdAnchors: true }
+const settings = { baseURL, apiKey, model, fastMode: true, jdAnchors: true }
 const originalFetch = globalThis.fetch
 let calls = 0
 globalThis.fetch = (...args) => { calls++; return originalFetch(...args) }
@@ -32,12 +32,13 @@ try {
   for (const item of selected) {
     const lanes = {}
     for (const lane of ['single_call', 'project_pipeline']) {
+      console.log(`Running ${item.id}: ${lane}`)
       calls = 0
       const start = performance.now()
       try {
         let text, pipelineChecks
         if (lane === 'single_call') {
-          text = await chatCompletion({ ...settings, temperature: 0.7, maxTokens: 1600, timeoutMs: 150000,
+          text = await chatCompletion({ ...settings, enableThinking: false, temperature: 0.7, maxTokens: 1600, timeoutMs: 150000,
             messages: [{ role: 'system', content: buildSystemPrompt(item.resume) },
               { role: 'user', content: buildUserPrompt({ jd: item.jd, style: '亲和真诚' }) }] })
         } else {
@@ -62,5 +63,5 @@ try {
 } finally { globalThis.fetch = originalFetch }
 await mkdir('build/evaluation', { recursive: true })
 const output = `build/evaluation/${new Date().toISOString().replace(/[:.]/g, '-')}.json`
-await writeFile(output, JSON.stringify({ timestamp: new Date().toISOString(), model, status: 'requires_human_review', protocol: 'Same model, writing constraints, style, temperature and one draft. Compare one request against anchors + generation + optional rewrite. No general quality claim from a single run.', results }, null, 2) + '\n')
+await writeFile(output, JSON.stringify({ timestamp: new Date().toISOString(), model, status: 'requires_human_review', protocol: 'Same model, writing constraints, style, temperature, fast-mode flag and one draft. Unsupported thinking flags may be retried without the flag. Compare one request against anchors + generation + optional rewrite. No general quality claim from a single run.', results }, null, 2) + '\n')
 console.log(`Saved ${output}; human review is required before publishing conclusions.`)

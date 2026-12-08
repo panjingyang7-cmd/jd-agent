@@ -49,6 +49,16 @@
               <button class="mini" id="btnClearJd" type="button" title="清空 JD">清空</button>
             </div>
           </div>
+          <div class="page-read hidden" id="pageReadPreview" role="region" aria-label="页面读取预览">
+            <p id="pageReadSummary" role="status"></p>
+            <div id="pageReadChoices" class="hidden">
+              <label for="pageSourceChoice">选择当前职位</label>
+              <select class="input" id="pageSourceChoice"></select>
+              <button class="mini" id="btnUsePageSource" type="button">使用所选职位</button>
+              <button class="mini" id="btnKeepCurrentJd" type="button">保留当前 JD</button>
+            </div>
+            <details id="pageReadDetails" class="hidden"><summary>查看职责、要求和筛选说明</summary><div id="pageReadSections"></div></details>
+          </div>
           <div class="jd-editor" id="jdEditor">
             <textarea id="jdInput" placeholder="粘贴 JD 全文，或点右上角「截图识别」上传 / Ctrl+V 粘贴截图"></textarea>
             <div class="shot-preview hidden" id="shotPreview">
@@ -164,7 +174,7 @@
           </div>
         </section>
 
-        <p class="version">JD 打招呼助手 v1.3.2 · 只生成文字，不会替你发送消息</p>
+        <p class="version">JD 打招呼助手 v1.4.0 · 只生成文字，不会替你发送消息</p>
       </main>
 
       <div class="toast hidden" id="toast"></div>

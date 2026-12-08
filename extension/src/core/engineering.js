@@ -24,9 +24,14 @@ export function extractRequirements(jd) {
   let kind = 'core'
   return String(jd).split(/[\n。；;]+/).flatMap(value => {
     const text = value.trim()
-    if (/岗位职责|工作内容|主要职责|responsibilit/i.test(text)) kind = 'duty'
-    else if (/任职要求|任职资格|岗位要求|requirement/i.test(text)) kind = 'core'
+    const heading = text.replace(/^[#\s\d一二三四五六七八九十、.．()（）-]+/, '')
+    if (/^【?(?:岗位职责|工作职责|工作内容|主要职责|职责描述|responsibilities)(?:[：:】]|\s*$)/i.test(heading)) kind = 'duty'
+    else if (/^【?(?:任职要求|任职资格|岗位要求|requirements|qualifications)(?:[：:】]|\s*$)/i.test(heading)) kind = 'core'
+    else if (/^【?(?:优先条件|加分项|优先项)(?:[：:】]|\s*$)/.test(heading)) kind = 'preferred'
+    else if (/^【?(?:业务背景|公司简介|公司介绍|福利与其他|关于我们)(?:[：:】]|\s*$)/.test(heading)) kind = 'context'
+    else if (/^【?其他职位信息(?:[：:】]|\s*$)/.test(heading)) kind = 'core'
     if (!text) return []
+    if (kind === 'context' || /^(?:岗位名称|公司)[:：]/.test(text)) return []
     const preference = /优先|加分|prefer|bonus/i.test(text)
     return [{ text, kind: preference ? 'preferred' : kind, tasks: TASKS.filter(task => task.terms.test(text)).map(task => task.id) }]
   })

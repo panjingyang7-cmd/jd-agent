@@ -47,7 +47,7 @@ def validate(root, tag=None):
     if tag and tag != 'v' + version:
         raise ValueError('Git tag and extension version differ')
     package = read_json(root / 'jd-agent/package.json')
-    for name in ['matching.js', 'engineering.js', 'identity.js']:
+    for name in ['matching.js', 'engineering.js', 'identity.js', 'jd.js']:
         if name not in package['files'] or (root / 'extension/src/core' / name).read_bytes() != (root / 'jd-agent' / name).read_bytes():
             raise ValueError('Shared module or DSH package list differs: ' + name)
     tracked = subprocess.check_output(['git', 'ls-files', '-z'], cwd=root).decode('utf-8').split('\0')
@@ -197,6 +197,7 @@ def main():
             for command in [ ['node', '--test', *[str(path) for path in sorted((ROOT / 'tests').glob('*.test.mjs'))]], [sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_workflow.py'], ['node', 'scripts/check.mjs'], ['git', 'diff', '--check'], [sys.executable, 'scripts/pack-extension.py', '--sync-local'] ]:
                 subprocess.run(command, cwd=ROOT, check=True)
             if args.browser:
+                subprocess.run(['node', 'scripts/check-page-reading.mjs'], cwd=ROOT, check=True)
                 subprocess.run(['node', 'scripts/check-persistence.mjs'], cwd=ROOT, check=True)
             write_json(ROOT / PREPARED, {'version': version, 'files': source_files(ROOT), 'browserMockChecked': args.browser, 'checkedAt': datetime.now(timezone.utc).isoformat()})
         print('Validated extension v' + version)

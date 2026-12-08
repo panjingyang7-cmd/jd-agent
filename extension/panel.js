@@ -41,6 +41,11 @@ const state = {
   restoredScope: '',
   restoredAt: 0,
   generation: null,
+  readCandidates: [],
+  readPending: false,
+  readError: '',
+  reading: false,
+  jdRevision: 0,
 }
 
 let toastTimer = 0
@@ -86,6 +91,7 @@ async function init() {
   renderSettings()
   updateSetupBanner()
   bind()
+  renderReadPreview()
 
   if (state.results.length > 0) {
     renderResults()
@@ -137,8 +143,10 @@ function setBusy(busy) {
   state.busy = busy
   $('btnClearJd').disabled = busy
   $('btnClearAll').disabled = busy
+  $('btnReadPage').disabled = busy
+  $('btnUsePageSource').disabled = busy
   const button = $('btnGenerate')
-  button.disabled = false
+  button.disabled = !busy && (state.readPending || state.reading)
   button.classList.toggle('busy', busy)
   $('btnGenerateText').textContent = busy ? '取消生成' : '生成打招呼'
 }
@@ -308,6 +316,8 @@ function updateJdCount() {
 }
 
 function setJd(text, options = {}) {
+  state.jdRevision++
+  if (!options.fromPage) clearPageRead()
   state.jd = String(text ?? '')
   const input = $('jdInput')
   input.value = state.jd
@@ -350,25 +360,79 @@ function persistView(options) {
   }
 }
 
-async function readPage() {
+function clearPageRead() {
+  state.readCandidates = []
+  state.readPending = false
+  state.readError = ''
+  state.page = { title: '', company: '', isChat: false }
+  renderReadPreview()
+}
+
+function renderReadPreview() {
+  const meta = state.page?.readMeta
+  const show = !!meta || state.readPending || !!state.readError
+  $('pageReadPreview').classList.toggle('hidden', !show)
+  $('pageReadChoices').classList.toggle('hidden', !state.readPending)
+  $('pageReadDetails').classList.toggle('hidden', !meta || state.readPending || !!state.readError)
+  if (!state.busy) $('btnGenerate').disabled = state.readPending || state.reading
+  if (!show) return
+  if (state.readPending) {
+    $('pageReadSummary').textContent = state.readError || '检测到多个职位区域，请选择要读取的职位。'
+    const select = $('pageSourceChoice')
+    select.replaceChildren()
+    for (const [index, item] of state.readCandidates.entries()) {
+      const option = document.createElement('option')
+      option.value = item.id
+      option.textContent = `${item.title || `职位区域 ${index + 1}`}${item.company ? ` · ${item.company}` : ''} · ${item.chars} 字符`
+      select.appendChild(option)
+    }
+    return
+  }
+  if (state.readError) { $('pageReadSummary').textContent = state.readError; return }
+  const changes = [meta.skippedBlocks && `略去 ${meta.skippedBlocks} 处操作/隐藏信息`, meta.removedLines && `过滤 ${meta.removedLines} 行按钮或福利`, meta.omittedLines && `精简 ${meta.omittedLines} 条内容`].filter(Boolean)
+  $('pageReadSummary').textContent = `读取记录：${state.page.title || '职位详情'}${state.page.company ? ` · ${state.page.company}` : ''}\n原文 ${meta.originalChars} 字符，整理后 ${meta.keptChars} 字符。${changes.length ? '\n' + changes.join('；') + '。' : ''}\n${(meta.warnings || []).join('\n') || '生成前可在下方编辑 JD，核对岗位和要求。'}`
+  const labels = { duties: '岗位职责', requirements: '任职要求', preferred: '优先条件', background: '业务背景', other: '其他职位信息' }
+  $('pageReadSections').innerHTML = Object.entries(labels).filter(([key]) => meta.sections?.[key]?.length).map(([key, label]) => `<strong>${label}</strong><pre>${esc(meta.sections[key].join('\n'))}</pre>`).join('') + '<p>优先保留职责、要求和优先条件；略去操作按钮和福利，公司背景最多保留约 800 字符。复杂页面仍需核对。</p>'
+}
+
+async function readPage(candidateId) {
+  if (state.busy || state.reading) return
+  const revision = state.jdRevision
+  state.reading = true
+  renderReadPreview()
   const button = $('btnReadPage')
   const old = button.textContent
   button.disabled = true
   button.textContent = '读取中…'
   try {
-    const result = await requestHost('extract-page', {}, 5000)
-    state.page = result.page || {}
+    const result = await requestHost('extract-page', { candidateId: typeof candidateId === 'string' ? candidateId : undefined }, 10000)
+    if (state.jdRevision !== revision) {
+      toast('已保留你刚编辑的 JD；需要页面内容时请重新读取。')
+      return
+    }
     if (result.ok) {
-      setJd(result.page.jd)
-      toast('已读取当前页面的 JD，核对后再生成')
+      state.readPending = false
+      state.readError = ''
+      state.readCandidates = []
+      state.page = { ...result.page, candidates: undefined }
+      setJd(result.page.jd, { fromPage: true })
+      renderReadPreview()
+      persistView()
+      toast('已读取所选职位并筛选内容，请核对预览')
     } else {
-      toast('当前页面没有找到 JD，请手动粘贴或上传截图', 'error')
+      state.readCandidates = result.page?.candidates || []
+      state.readPending = state.readCandidates.length > 0
+      state.readError = result.error || '未找到明确职位详情，请手动粘贴 JD。'
+      renderReadPreview()
+      toast(state.readError, 'error')
     }
   } catch (error) {
     toast(error && error.message ? error.message : '读取失败', 'error')
   } finally {
+    state.reading = false
     button.disabled = false
     button.textContent = old
+    renderReadPreview()
   }
 }
 
@@ -730,6 +794,11 @@ async function onGenerate() {
     setStatus('正在取消…')
     return
   }
+  if (state.readPending) {
+    toast('请先选择要读取的职位，或点击「保留当前 JD」', 'error')
+    return
+  }
+  if (state.reading) return
 
   if (!state.settings.baseURL || !state.settings.model || (!state.settings.apiKey && !isLocalBase(state.settings.baseURL))) {
     toast('先配置模型 API，再生成打招呼', 'error')
@@ -786,6 +855,7 @@ async function onGenerate() {
       signal: state.abort.signal,
       anchors: cachedAnchors,
       onEvent: (event) => {
+        if (event.type === 'jd-prepared') toast(`JD 超过上限，已优先保留职责和要求；${event.detail.warnings.join(' ') || '请核对输入。'}`, 'error')
         if (event.type === 'anchors-start') setStatus('正在对照 JD 条件与简历证据，寻找优先匹配优势…')
         if (event.type === 'anchors-done') {
           state.anchors = event.anchors || null
@@ -1081,6 +1151,13 @@ function bind() {
 
   $('btnShot').addEventListener('click', () => $('fileShot').click())
   $('btnReadPage').addEventListener('click', readPage)
+  $('btnUsePageSource').addEventListener('click', () => readPage($('pageSourceChoice').value))
+  $('btnKeepCurrentJd').addEventListener('click', () => {
+    state.readPending = false
+    state.readError = ''
+    state.readCandidates = []
+    renderReadPreview()
+  })
   $('btnClearJd').addEventListener('click', () => {
     window.clearTimeout(saveJdTimer)
     setJd('')
@@ -1120,6 +1197,8 @@ function bind() {
   })
 
   $('jdInput').addEventListener('input', (event) => {
+    state.jdRevision++
+    clearPageRead()
     state.jd = event.target.value
     updateJdCount()
     scheduleSaveJd()

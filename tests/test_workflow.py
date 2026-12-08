@@ -33,9 +33,9 @@ class WorkflowTests(unittest.TestCase):
         (self.root / 'extension/panel.html').write_text('JD 打招呼助手 v1.3.2 · test', encoding='utf-8')
         (self.root / 'README.md').write_text('extension-1.3.2.zip', encoding='utf-8')
         (self.root / 'CHANGELOG.md').write_text('# 更新\n\n## 1.3.2\n\n- test\n', encoding='utf-8')
-        workflow.write_json(self.root / 'jd-agent/package.json', {'version': '1.3.2', 'files': ['matching.js', 'engineering.js', 'identity.js']})
+        workflow.write_json(self.root / 'jd-agent/package.json', {'version': '1.3.2', 'files': ['matching.js', 'engineering.js', 'identity.js', 'jd.js']})
         (self.root / 'extension/src/core').mkdir(parents=True)
-        for name in ['matching.js', 'engineering.js', 'identity.js']:
+        for name in ['matching.js', 'engineering.js', 'identity.js', 'jd.js']:
             for folder in ['extension/src/core', 'jd-agent']:
                 (self.root / folder / name).write_text('// fixture', encoding='utf-8')
         workflow.write_json(self.target / 'manifest.json', {'name': 'JD Agent test', 'version': '1.0.0'})

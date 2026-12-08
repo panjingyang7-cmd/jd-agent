@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { matchingMetadata, matchingInstructions, checkEvidenceCoverage, prepareResumeContext, engineeringAngles, writingResume, checkEngineeringEvidence, checkMetricScope, stripVerifiedNumbers } from './matching.js'
 import { extractCandidateName, identityInstructions, checkCandidateIdentity } from './identity.js'
 export { extractCandidateName } from './identity.js'
+import { prepareJd } from './jd.js'
 
 export const name = 'jd-agent'
 /** `llm` 与 `agentDefaultModel` 按需读取，缺失时给出可读错误而不是让插件整体不激活。 */
@@ -435,7 +436,7 @@ async function generateGreeting(ctx, exec, args, onEvent = () => {}) {
     transcribedFrom = imagePath
   }
   if (jd.length === 0) throw new Error('jd 不能为空：请把招聘软件上的职位描述粘贴进来，或提供截图路径。')
-  const safeJd = jd.length > MAX_JD_CHARS ? `${jd.slice(0, MAX_JD_CHARS)}\n……（JD 过长，已截断）` : jd
+  const safeJd = prepareJd(jd, { limit: MAX_JD_CHARS }).text
   const style = STYLES.includes(args?.style) ? args.style : DEFAULT_STYLE
   const requested = Number(args?.variants)
   const count = Number.isInteger(requested) ? Math.min(Math.max(requested, 1), ANGLES.length) : ANGLES.length

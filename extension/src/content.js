@@ -262,8 +262,11 @@
       return
     }
     if (data.type === 'extract-page') {
-      var page = extractPage()
-      reply({ type: 'page-data', requestId: data.requestId, ok: !!page.jd, page: page })
+      extractPage(data.candidateId).then(function (page) {
+        reply({ type: 'page-data', requestId: data.requestId, ok: !!page.jd, page: page, error: page.error })
+      }).catch(function () {
+        reply({ type: 'page-data', requestId: data.requestId, ok: false, error: '页面读取失败，请刷新页面后重试或手动粘贴 JD。' })
+      })
       return
     }
     if (data.type === 'fill-chat') {
@@ -331,73 +334,9 @@
 
   // ---------- 读取当前页面的 JD ----------
 
-  function textOf(selector) {
-    var nodes = document.querySelectorAll(selector)
-    for (var i = 0; i < nodes.length; i += 1) {
-      var el = nodes[i]
-      var text = (el.innerText || el.textContent || '').replace(/\u00a0/g, ' ').trim()
-      if (text.length >= 30) return text
-    }
-    return ''
-  }
-
-  function firstText(selectors) {
-    for (var i = 0; i < selectors.length; i += 1) {
-      var el = document.querySelector(selectors[i])
-      if (!el) continue
-      var text = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim()
-      if (text) return text.slice(0, 80)
-    }
-    return ''
-  }
-
-  /** 选择器兜底：找出同时包含「岗位职责」和「任职要求」的最小容器。 */
-  function fallbackJd() {
-    var nodes = document.querySelectorAll('[class*="job"], [class*="detail"], main, section, article')
-    var best = ''
-    var visited = 0
-    for (var i = 0; i < nodes.length; i += 1) {
-      if (visited > 400) break
-      visited += 1
-      var el = nodes[i]
-      var text = (el.innerText || '').replace(/\u00a0/g, ' ').trim()
-      if (text.length < 60 || text.length > 20000) continue
-      var hasDuty = /职位描述|岗位职责|工作职责|工作内容/.test(text)
-      var hasNeed = /任职要求|岗位要求|任职资格|任职条件|岗位职责/.test(text)
-      if (!hasDuty || !hasNeed) continue
-      if (!best || text.length < best.length) best = text
-    }
-    return best
-  }
-
-  function extractPage() {
-    var jd = textOf([
-      '.job-sec-text',
-      '.job-detail-section',
-      '.job-detail .job-sec-text',
-      '.job-detail-box',
-      '.job-detail',
-      '.job-intro-container',
-      '[class*="job-sec"]',
-      '[class*="job-detail"]',
-    ])
-
-    // 聊天页右侧的职位卡片信息较少，作为兜底。
-    if (!jd) {
-      jd = textOf(['.chat-job-detail', '.job-card-body', '[class*="job-card"]'])
-    }
-    if (jd.length < 80) {
-      var fallback = fallbackJd()
-      if (fallback.length > jd.length) jd = fallback
-    }
-
-    var title =
-      firstText(['.job-banner .name h1', '.job-banner h1', 'h1.name', '.job-title', '.job-name']) ||
-      (document.title || '').replace(/[-_｜|].*$/, '').trim()
-
-    var company = firstText(['.job-banner .company-info a', '.job-banner .company-info', '.company-info a', '.company-name', '.sider-company .name'])
-
-    return { jd: jd, title: title, company: company, isChat: !!findChatEditor() }
+  async function extractPage(candidateId) {
+    const { extractJobPage } = await import(platform.assetUrl('src/core/page.js'))
+    return { ...extractJobPage(document, { candidateId }), isChat: !!findChatEditor() }
   }
 
   // ---------- 填入聊天输入框 ----------

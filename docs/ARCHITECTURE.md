@@ -4,7 +4,7 @@
 
 ## 浏览器扩展的数据路径
 
-1. `src/content.js`：在招聘页面显示入口，读取 JD，通过消息与面板交互，按用户点击填入草稿。
+1. `src/content.js`：在招聘页面显示入口，通过消息与面板交互，按用户点击填入草稿；动态载入 `src/core/page.js` 在局部可见职位区域提取 JD，歧义候选交给面板选择。
 2. `panel.js`：面板事件、状态、简历上传、设置与结果展示。
 3. `src/core/resume.js` / `docx.js`：本地解析简历；PDF 使用内置 PDF.js。
 4. `src/core/anchors.js` + `matching.js` + `engineering.js`：先对照 JD 条件与简历原文，给论文、竞赛等明确优势排优先级，再补技术词。原文证据与优先事实进入提示词及遗漏检查；模型提炼失败仍保留本地明确事实。缓存同时绑定策略版本、JD 与简历。保守匹配仍不等于完整事实验证。
@@ -14,6 +14,7 @@
 8. `src/core/check.js`：字数、问句、模板词、联系方式、关键词规则。`checksPassed` 只代表这些规则通过。
 9. `src/core/store.js` / `viewStore.js`：本地设置与面板草稿，扩展使用 `chrome.storage.local`，预览使用 `localStorage`；兼容迁移旧会话草稿。每版完成即存档，写入与清除按顺序执行。Key 并非加密存储。
 10. `src/core/identity.js`：从设置或完整简历确定姓名，在工程事实精简后仍明确传给写作模型；独立姓名行和占位符检查与 DSH 共享。
+11. `src/core/jd.js`：本地职责/要求/优先条件分区与 12,000 字符预算；浏览器读取和两个生成入口共用，超长时保留核心条目并报告省略。
 
 `node scripts/check-persistence.mjs` 使用独立无头 Chrome 和本地固定模拟回复，验证关闭重开、宿主 DOM 重建、刷新、页面跳转、新标签页、重新生成及部分完成时切页、主动清空后的恢复行为。可通过 `JD_BROWSER_PATH` 指定浏览器路径；不调用真实模型，结果写入被忽略的 `build/persistence-check.json`。
 

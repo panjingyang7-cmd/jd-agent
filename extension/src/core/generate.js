@@ -6,6 +6,7 @@ import { chatCompletion } from './llm.js'
 import { extractAnchors } from './anchors.js'
 import { MATCHING_VERSION, matchingContext, matchingMetadata, prepareResumeContext, engineeringAngles, writingResume } from './matching.js'
 import { resolveCandidateName } from './identity.js'
+import { prepareJd } from './jd.js'
 
 const MAX_ATTEMPTS = 2
 
@@ -71,7 +72,9 @@ export async function generateVariants(options) {
   if (!cleanJd) throw new Error('请先粘贴 JD，或上传 JD 截图识别')
   if (!String(resumeText ?? '').trim()) throw new Error('请先上传或粘贴自己的简历')
 
-  const safeJd = cleanJd.length > MAX_JD_CHARS ? `${cleanJd.slice(0, MAX_JD_CHARS)}\n……（JD 过长，已截断）` : cleanJd
+  const preparedJd = prepareJd(cleanJd, { limit: MAX_JD_CHARS })
+  const safeJd = preparedJd.text
+  if (cleanJd.length > MAX_JD_CHARS) onEvent({ type: 'jd-prepared', detail: preparedJd })
   const rawResume = String(resumeText).trim()
   const candidateName = resolveCandidateName(settings.name, rawResume)
   const safeResume = prepareResumeContext(safeJd, rawResume)

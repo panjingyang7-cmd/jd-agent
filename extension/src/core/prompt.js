@@ -4,7 +4,7 @@ import { identityInstructions, resolveCandidateName } from './identity.js'
 
 export const STYLES = ['亲和真诚', '专业干练', '简洁高效']
 export const DEFAULT_STYLE = '亲和真诚'
-export const MAX_JD_CHARS = 12000
+export { MAX_JD_CHARS } from './jd.js'
 
 export const STYLE_GUIDE = {
   亲和真诚: '自然、真诚，像给同行发消息，但要把匹配点和技术优势讲清楚。',

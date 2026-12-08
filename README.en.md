@@ -16,6 +16,7 @@ Maintained by [panjingyang7-cmd](https://github.com/panjingyang7-cmd). The initi
 
 - Parse PDF, DOCX, TXT and Markdown resumes locally.
 - Paste a JD, transcribe a screenshot with a vision model, or read the current job page.
+- Read a visible job-detail scope, choose explicitly when multiple regions are ambiguous, and review duties, requirements and omitted-content notices. Long inputs preserve core sections before company background. [Scope and limits](docs/PAGE_READING.md).
 - Generate one to three drafts from different angles.
 - Check resume evidence, template phrases, length and other writing constraints. Review all AI output before use.
 - Copy or insert a draft into the chat input; you send it yourself.

@@ -15,3 +15,6 @@ Python、FastAPI、PostgreSQL、LangGraph、Function Calling、RAG、提示词�
 
 ## 项目：知识库问答助手
 参与 RAG 知识库开发、混合检索、重排和错误案例评测。独立完成 Python / FastAPI 接口与提示词迭代。
+
+## 学术成果（虚构）
+以第一作者发表会议论文《校园资料检索方法研究》，研究方向为检索增强与来源引用。

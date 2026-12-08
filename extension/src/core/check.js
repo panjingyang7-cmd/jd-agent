@@ -1,4 +1,5 @@
 /** 生成结果的自检规则：把提示词里的硬约束变成可验证的代码规则。 */
+import { checkEvidenceCoverage } from './matching.js'
 
 export const FORBIDDEN_PHRASES = [
   '贵司',
@@ -12,7 +13,7 @@ export const FORBIDDEN_PHRASES = [
   '请问贵',
 ]
 
-export const MIN_HANZI = 150
+export const MIN_HANZI = 100
 export const MAX_HANZI = 240
 
 /**
@@ -58,8 +59,8 @@ export function checkGreeting(text, options = {}) {
     : []
   const hanzi = (text.match(/[\u4e00-\u9fff]/g) ?? []).length
 
-  if (hanzi < MIN_HANZI) issues.push(`偏短（约 ${hanzi} 个汉字，目标 180–220）`)
-  if (hanzi > MAX_HANZI) issues.push(`偏长（约 ${hanzi} 个汉字，目标 180–220）`)
+  if (hanzi < MIN_HANZI) issues.push(`信息偏少（约 ${hanzi} 个汉字，建议 120–200；优先补有依据的匹配事实）`)
+  if (hanzi > MAX_HANZI) issues.push(`偏长（约 ${hanzi} 个汉字，建议 120–200；保留重点匹配事实，删空话）`)
 
   const head = text.slice(0, 40)
   if (name) {
@@ -79,7 +80,7 @@ export function checkGreeting(text, options = {}) {
   if (anchorGroups.length > 0) {
     const lowered = text.toLowerCase()
     const matched = anchorGroups.filter((group) => group.some((word) => lowered.includes(word.toLowerCase()))).length
-    const required = Math.min(2, anchorGroups.length)
+    const required = Math.min(options.matching?.facts?.some(fact => fact.required) ? 1 : 2, anchorGroups.length)
     if (matched < required) {
       const names = anchorGroups.map((group) => group[0]).join('、')
       issues.push(`没有结合 JD 的具体关键词（至少要用上 ${required} 个：${names}，同义说法也算）`)
@@ -100,5 +101,5 @@ export function checkGreeting(text, options = {}) {
   if (/\d{7,}/.test(numericText)) issues.push('疑似包含联系方式')
   if (/(微信|邮箱|电话|手机号)\s*[:：]/.test(text)) issues.push('疑似包含联系方式')
 
-  return issues
+  return [...issues, ...checkEvidenceCoverage(text, options.matching)]
 }

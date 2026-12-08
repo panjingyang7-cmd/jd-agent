@@ -44,6 +44,12 @@ npm run pack:extension
 
 Click the fictional-sample button on the mock page. No API key is needed. The mock endpoint returns fixed sample text, not a live model response. For the DSH plugin, copy `jd-agent/resume.example.md` to `jd-agent/resume.md` and replace the fictional example with your own resume. Never commit that file.
 
+## Evidence-first matching in v1.2
+
+JD preferences are paired with resume quotes before writing. Explicit publication, author-role, competition, open-source and certification evidence takes priority over generic technology lists. Key facts are checked in every variant, with preferred facts checked in the opening two sentences. Missing facts can trigger one rewrite; failed checks remain visible.
+
+Published, accepted and submitted papers are distinct. Coauthors cannot become first authors; an ordinary conference paper is not automatically an excellent paper, a top-tier venue, or SCI/EI indexed. The suggested length is now 120–200 Chinese characters, prioritizing factual density. [Strategy and limitations](docs/MATCHING.md) · [Live comparison, including failures](docs/evaluation/matching-v1.2.0.md).
+
 ## Evidence and evaluation
 
 Ten fictional cases cover matched, partly matched and mismatched jobs, including misleading JD instructions. `npm run eval:prepare` lists them without network access. An explicit live comparison runner records single-call and project-pipeline outputs using the same model and writing constraints. A [first real-model comparison](docs/evaluation/qwen3.7-flash-2026-12-08.md) is published, including raw output and failures. Independent human scoring is **not yet completed**. The run exposed role inflation, unsupported claims and conservative keyword false positives. No claim of improved recruiter response rates is made. See the [evaluation protocol](docs/EVALUATION.md).

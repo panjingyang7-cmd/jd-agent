@@ -1,7 +1,7 @@
 {
   "name": "jd-agent-workspace",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -13,6 +13,7 @@
     "demo": "node dev/serve.mjs",
     "demo:capture": "node scripts/capture-demo.mjs",
     "eval:prepare": "node scripts/evaluate.mjs",
-    "eval:live": "node scripts/evaluate.mjs --live"
+    "eval:live": "node scripts/evaluate.mjs --live",
+    "eval:matching": "node scripts/evaluate-matching.mjs"
   }
 }

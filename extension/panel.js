@@ -770,13 +770,15 @@ async function onGenerate() {
       signal: state.abort.signal,
       anchors: cachedAnchors,
       onEvent: (event) => {
-        if (event.type === 'anchors-start') setStatus('正在从 JD 中提炼关键词…')
+        if (event.type === 'anchors-start') setStatus('正在对照 JD 条件与简历证据，寻找优先匹配优势…')
         if (event.type === 'anchors-done') {
           state.anchors = event.anchors || null
           const words = event.anchors && Array.isArray(event.anchors.keywords) ? event.anchors.keywords : []
           const avoided = event.anchors && Array.isArray(event.anchors.unsupported) ? event.anchors.unsupported : []
           const prefix = event.cached ? '复用已提炼的 JD 关键词' : 'JD 关键词'
-          if (words.length > 0) setStatus(`${prefix}：${words.join(' / ')} · 正在生成…`)
+          const preferred = event.anchors?.facts?.filter(fact => fact.required) || []
+          if (preferred.length) setStatus(`重点匹配：${preferred.map(fact => fact.requirement).join(' / ')} · 正在生成…`)
+          else if (words.length > 0) setStatus(`${prefix}：${words.join(' / ')} · 正在生成…`)
           else if (avoided.length > 0) setStatus(`JD 与简历重合度较低，已避开 ${avoided.join(' / ')}，正在写可迁移能力…`)
           else setStatus('正在生成…')
         }
@@ -871,13 +873,29 @@ function renderResults() {
 
   const anchorWords = state.anchors && Array.isArray(state.anchors.keywords) ? state.anchors.keywords : []
   const avoidedWords = state.anchors && Array.isArray(state.anchors.unsupported) ? state.anchors.unsupported : []
+  const facts = state.anchors?.facts || []
+  if (facts.length) {
+    const details = document.createElement('details')
+    details.className = 'anchor-line'
+    const summary = document.createElement('summary')
+    summary.textContent = `本次匹配依据：${facts.filter(fact => fact.required).map(fact => fact.requirement).join(' / ')}（查看简历原文）`
+    details.appendChild(summary)
+    const list = document.createElement('ul')
+    for (const fact of facts) {
+      const item = document.createElement('li')
+      item.textContent = `${fact.kind === 'preferred' ? '优先项' : '条件'}：${fact.requirement} → 简历原文：${fact.evidence}`
+      list.appendChild(item)
+    }
+    details.appendChild(list)
+    results.appendChild(details)
+  }
   if (anchorWords.length > 0 || avoidedWords.length > 0) {
     const line = document.createElement('div')
     line.className = 'anchor-line'
     const parts = []
     parts.push(anchorWords.length > 0
       ? `本版依据的 JD 关键词：${anchorWords.join(' / ')}`
-      : '这份 JD 与简历没有直接重合的技术，本版只写可迁移能力')
+      : facts.length ? '本版优先突出已核对的论文、奖项等个人事实' : '未提炼出直接重合的技术关键词，请核对实际匹配情况')
     if (avoidedWords.length > 0) parts.push(`已避开简历未覆盖：${avoidedWords.join(' / ')}`)
     line.textContent = parts.join('；')
     results.appendChild(line)

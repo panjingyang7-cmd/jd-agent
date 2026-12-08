@@ -6,6 +6,7 @@
  */
 
 import { chatCompletion } from './llm.js'
+import { MATCHING_SYSTEM, matchingMetadata } from './matching.js'
 
 const GENERIC = new Set([
   '大模型',
@@ -50,24 +51,7 @@ const SYNONYMS = {
   sft: ['微调'],
 }
 
-const SYSTEM = `你是一名招聘 JD 与简历匹配分析助手。你会拿到候选人的简历和一段 JD。
-
-任务：从 JD 中提取写作锚点，并判断每个锚点在简历里是否有真实依据。只输出 JSON。
-
-输出格式：
-{"role":"目标岗位名","company":"公司名（JD 没写就空字符串）","scenario":"这个岗位最核心的业务场景或要解决的问题（20 字以内）","keywords":[{"term":"JD 里的具体词","aliases":["常见中文同义说法"],"supported":true,"evidence":"简历里的依据（原文或概括）"}]}
-
-要求：
-1. keywords 给 3–6 个，按对岗位的重要性排序。term 必须是 JD 原文里真实出现的具体技术名、业务对象或核心职责词（如 Milvus、运价知识库、Function Calling、评测体系）。
-2. 不要放“大模型”“AI”“开发”“经验”这类放之四海而皆准的空词。
-3. aliases 给 0–2 个最常见的中文同义说法（如 RAG→检索增强、Function Calling→工具调用、Agent→智能体），没有就留空数组。
-4. supported=true 仅当简历里明确写了相同技术，或有明确对应的项目经历；同义表达可以算 true，但 evidence 必须从简历原文复制一句原话（不超过 60 字），不要改写或概括。只是同类替代、并不相同的技术（如 FAISS 与 Milvus、MySQL 与 PostgreSQL）必须标 false，不能算作会。
-5. 简历里没有依据、只是 JD 要求的，标 supported=false，evidence 留空。不确定就标 false，宁可保守。
-6. 不要编造简历里没有的技术、项目或经历。
-7. 只输出 JSON，不要 Markdown、不要解释。
-
-<resume>
-`
+const SYSTEM = MATCHING_SYSTEM
 
 function parseJson(text) {
   let clean = String(text ?? '').replace(/```[a-zA-Z]*\n?/g, '').replace(/```/g, '').trim()
@@ -148,17 +132,18 @@ export async function extractAnchors({ settings, jd, resume, signal }) {
       { role: 'system', content: SYSTEM },
       {
         role: 'user',
-        content: `${String(resume ?? '').slice(0, 8000)}\n</resume>\n\n<jd>\n${String(jd ?? '').slice(0, 12000)}\n</jd>\n\n只输出 JSON。`,
+        content: `<resume>\n${String(resume ?? '')}\n</resume>\n\n<jd>\n${String(jd ?? '').slice(0, 12000)}\n</jd>\n\n只输出 JSON。`,
       },
     ],
-    maxTokens: 700,
+    maxTokens: 1800,
     temperature: 0,
     timeoutMs: 60000,
     signal,
   })
 
   const data = parseJson(raw)
-  if (!data) return null
+  const metadata = matchingMetadata(jd, resume, data?.matches)
+  if (!data) return metadata.facts.length || metadata.publication.requested ? { ...metadata, keywords: [], aliases: {}, unsupported: [] } : null
 
   const jdLower = String(jd ?? '').toLowerCase()
   const resumeLower = String(resume ?? '').toLowerCase()
@@ -173,6 +158,8 @@ export async function extractAnchors({ settings, jd, resume, signal }) {
     const isObject = row && typeof row === 'object'
     const term = normalizeTerm(isObject ? row.term : row)
     if (!term || term.length > 18 || isGeneric(term) || seen.has(term.toLowerCase())) continue
+    // Non-technical differentiators use the evidence plan, not a literal technology blacklist.
+    if (/论文|作者|发表|获奖|竞赛|奖项|证书|开源贡献/.test(term)) continue
     // 只保留 JD 原文里真实出现的词，避免模型自己编词。
     if (!jdLower.includes(term.toLowerCase())) continue
     seen.add(term.toLowerCase())
@@ -193,8 +180,9 @@ export async function extractAnchors({ settings, jd, resume, signal }) {
     }
   }
 
-  if (supported.length === 0 && unsupported.length === 0) return null
+  if (supported.length === 0 && unsupported.length === 0 && metadata.facts.length === 0 && !metadata.publication.requested) return null
   return {
+    ...metadata,
     role: cleanText(data.role, 40),
     company: cleanText(data.company, 40),
     scenario: cleanText(data.scenario, 40),

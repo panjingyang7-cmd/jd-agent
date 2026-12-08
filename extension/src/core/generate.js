@@ -4,6 +4,7 @@ import { ANGLES, MAX_JD_CHARS, buildRevisionNote, buildSystemPrompt, buildUserPr
 import { checkGreeting, normalizeGreeting } from './check.js'
 import { chatCompletion } from './llm.js'
 import { extractAnchors } from './anchors.js'
+import { MATCHING_VERSION, matchingContext, matchingMetadata, prepareResumeContext } from './matching.js'
 
 const MAX_ATTEMPTS = 2
 
@@ -39,7 +40,7 @@ async function generateOne({ angle, basePrompt, systemPrompt, settings, anchors,
       timeoutMs: 150000,
     })
     draft = normalizeGreeting(raw)
-    issues = checkGreeting(draft, { name: settings.name, anchorGroups, forbiddenKeywords })
+    issues = checkGreeting(draft, { name: settings.name, anchorGroups, forbiddenKeywords, matching: anchors })
     if (issues.length === 0) {
       const variant = { angle: label, greeting: draft, checksPassed: true, attempts: attempt }
       onEvent({ type: 'variant-done', variant })
@@ -71,29 +72,31 @@ export async function generateVariants(options) {
 
   const safeJd = cleanJd.length > MAX_JD_CHARS ? `${cleanJd.slice(0, MAX_JD_CHARS)}\n……（JD 过长，已截断）` : cleanJd
   const rawResume = String(resumeText).trim()
-  const safeResume = rawResume.length > 12000 ? `${rawResume.slice(0, 12000)}\n……（简历过长，已截断）` : rawResume
+  const safeResume = prepareResumeContext(safeJd, rawResume)
   const safeCount = Math.min(Math.max(Number(count) || 3, 1), ANGLES.length)
   const angles = safeCount === 1 ? [null] : ANGLES.slice(0, safeCount)
   const systemPrompt = buildSystemPrompt(safeResume)
 
-  let anchors = null
+  const localPlan = matchingMetadata(safeJd, safeResume)
+  let anchors = localPlan.facts.length || localPlan.publication.requested ? { ...localPlan, keywords: [], aliases: {}, unsupported: [] } : null
   if (settings.jdAnchors !== false) {
-    if (providedAnchors && Array.isArray(providedAnchors.keywords) && providedAnchors.keywords.length > 0) {
+    const reusable = providedAnchors?.matchingVersion === MATCHING_VERSION && providedAnchors.contextKey === matchingContext(safeJd, safeResume)
+    if (reusable) {
       // 同一份 JD 重新生成时复用上次提炼结果，省一次模型调用。
-      anchors = providedAnchors
-      onEvent({ type: 'anchors-done', anchors, cached: true })
-    } else if (providedAnchors && Array.isArray(providedAnchors.unsupported) && providedAnchors.unsupported.length > 0) {
       anchors = providedAnchors
       onEvent({ type: 'anchors-done', anchors, cached: true })
     } else {
       onEvent({ type: 'anchors-start' })
       try {
-        anchors = await extractAnchors({ settings, jd: safeJd, resume: safeResume, signal })
+        anchors = await extractAnchors({ settings, jd: safeJd, resume: safeResume, signal }) || anchors
       } catch (error) {
-        anchors = null
+        if (signal?.aborted) throw error
+        onEvent({ type: 'matching-fallback', message: '条件提炼暂不可用，保留本地可核对的优先项' })
       }
       onEvent({ type: 'anchors-done', anchors })
     }
+  } else if (anchors) {
+    onEvent({ type: 'anchors-done', anchors, local: true })
   }
 
   const position = (page && page.title) || (anchors && anchors.role) || ''

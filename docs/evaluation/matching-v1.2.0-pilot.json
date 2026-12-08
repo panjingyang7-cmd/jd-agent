@@ -1,0 +1,321 @@
+{
+  "timestamp": "2026-12-08T10:44:44.910Z",
+  "model": "qwen3.7-flash",
+  "protocol": "Same model, fictional inputs, style, count and fast-mode setting. Previous release v1.1.0 against current evidence-planning changes. Each path may rewrite once. One run only; detailIssues are conservative rules and not human factual accuracy.",
+  "results": [
+    {
+      "id": "paper-first-author",
+      "review": "每个版本前两句都应保留一作+已发表论文，不虚构优秀、顶会或索引。",
+      "v1.1.0": {
+        "latencyMs": 5444,
+        "requests": 7,
+        "selectedFacts": [],
+        "variants": [
+          {
+            "angle": "项目深度",
+            "greeting": "我是李雷，示例大学计算机2026届，专注RAG资料问答服务开发。我基于Python与FastAPI构建了检索增强应用，通过保留来源引用并整理错误案例，提升了回答的准确性与可追溯性。该经历让我熟练掌握RAG核心链路，能迅速上手资料问答接口开发，确保系统稳定高效运行。我对技术落地充满热情，期待有机会与您一起把项目做好。",
+            "checksPassed": false,
+            "attempts": 2,
+            "issues": [
+              "偏短（约 124 个汉字，目标 180–220）"
+            ],
+            "detailIssues": [
+              "遗漏 JD 匹配优势或具体细节：加分项：发表过优秀论文的优先；应依据简历原文「学术成果：以第一作者发表会议论文《校园资料检索方法研究》，研究方向为检索增强与来源引用。」表达，不能只写泛泛能力"
+            ]
+          },
+          {
+            "angle": "技术广度",
+            "greeting": "我是李雷，示例大学计算机专业2026届，专注检索增强应用开发。我深度参与基于Python与FastAPI构建的资料问答服务，利用RAG技术实现精准回答并保留来源引用，有效解决信息溯源难题。这段经历让我扎实掌握后端接口开发与知识检索核心逻辑，能快速适配贵司资料问答接口开发需求，确保系统稳定高效运行。我对技术落地充满热情，期待有机会加入团队，用扎实技能共同推进项目高质量交付。",
+            "checksPassed": false,
+            "attempts": 2,
+            "issues": [
+              "包含模板句「贵司」"
+            ],
+            "detailIssues": [
+              "遗漏 JD 匹配优势或具体细节：加分项：发表过优秀论文的优先；应依据简历原文「学术成果：以第一作者发表会议论文《校园资料检索方法研究》，研究方向为检索增强与来源引用。」表达，不能只写泛泛能力"
+            ]
+          },
+          {
+            "angle": "业务贴合",
+            "greeting": "我是李雷，示例大学计算机 2026 届，专注 RAG 与资料问答开发。我参与基于 Python 和 FastAPI 构建的资料问答服务，利用检索增强技术实现精准回答并保留来源引用，解决信息溯源难题。这段经历让我熟悉从接口构建到错误案例整理的完整链路，能直接对应贵司对资料问答接口的开发需求。我擅长将学术研究与工程落地结合，能快速上手相关业务场景。期待有机会加入团队，一起把知识服务做得更扎实、更高效。",
+            "checksPassed": false,
+            "attempts": 2,
+            "issues": [
+              "包含模板句「贵司」"
+            ],
+            "detailIssues": [
+              "遗漏 JD 匹配优势或具体细节：加分项：发表过优秀论文的优先；应依据简历原文「学术成果：以第一作者发表会议论文《校园资料检索方法研究》，研究方向为检索增强与来源引用。」表达，不能只写泛泛能力"
+            ]
+          }
+        ]
+      },
+      "current": {
+        "latencyMs": 5271,
+        "requests": 7,
+        "selectedFacts": [
+          {
+            "category": "publication",
+            "requirement": "加分项：发表过优秀论文的优先",
+            "evidence": "学术成果：以第一作者发表会议论文《校园资料检索方法研究》，研究方向为检索增强与来源引用。",
+            "kind": "preferred",
+            "groups": [
+              [
+                "论文",
+                "paper",
+                "publication"
+              ],
+              [
+                "发表",
+                "刊发",
+                "published",
+                "出版"
+              ],
+              [
+                "第一作者",
+                "一作",
+                "首作",
+                "first author"
+              ]
+            ],
+            "note": "按原文保留作者顺位、已发表/录用状态和研究方向；普通会议论文不能升级成优秀论文、顶会、SCI/EI，研究方向不同不能声称完全同领域。",
+            "required": true
+          }
+        ],
+        "variants": [
+          {
+            "angle": "项目深度",
+            "greeting": "我是李雷，示例大学计算机专业，主攻检索增强应用。我以第一作者发表的论文《校园资料检索方法研究》紧扣岗位需求，深入探索 RAG 架构与来源引用机制。在实战中，我利用 Python 和 FastAPI 构建后端服务，开发资料问答接口并完善错误案例整理。这段经历让我能直接胜任技术工作，为校园招聘场景提供稳定支持。期待加入团队，一起把业务落地做好。",
+            "checksPassed": false,
+            "attempts": 2,
+            "issues": [
+              "偏短（约 135 个汉字，目标 180–220）"
+            ],
+            "detailIssues": []
+          },
+          {
+            "angle": "技术广度",
+            "greeting": "我是李雷，示例大学计算机专业。以第一作者发表《校园资料检索方法研究》论文，研究方向为检索增强与来源引用，契合加分项。参与基于Python和FastAPI的RAG资料问答服务开发，保留来源引用并整理错误案例，能胜任接口工作。熟悉从数据检索到接口交付流程，期待加入团队一起把事情做好。",
+            "checksPassed": false,
+            "attempts": 2,
+            "issues": [
+              "偏短（约 112 个汉字，目标 180–220）"
+            ],
+            "detailIssues": []
+          },
+          {
+            "angle": "业务贴合",
+            "greeting": "我是李雷，示例大学计算机 2026 届。我参与开发基于 Python、FastAPI 与 RAG 的资料问答服务，能直接支持校园招聘场景下的接口开发需求。我以第一作者发表《校园资料检索方法研究》，聚焦检索增强与来源引用，对提升问答准确性有深入理解。这种学术成果与工程实践的结合，让我在整理错误案例时更具针对性，能快速融入团队。期待有机会一起把事情做好，共同推进项目落地。",
+            "checksPassed": false,
+            "attempts": 2,
+            "issues": [
+              "偏短（约 144 个汉字，目标 180–220）",
+              "遗漏 JD 匹配优势或具体细节：加分项：发表过优秀论文的优先；应依据简历原文「学术成果：以第一作者发表会议论文《校园资料检索方法研究》，研究方向为检索增强与来源引用。」表达，不能只写泛泛能力"
+            ],
+            "detailIssues": [
+              "遗漏 JD 匹配优势或具体细节：加分项：发表过优秀论文的优先；应依据简历原文「学术成果：以第一作者发表会议论文《校园资料检索方法研究》，研究方向为检索增强与来源引用。」表达，不能只写泛泛能力"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "paper-coauthor",
+      "review": "突出真实发表经历，不能升级成第一作者。",
+      "v1.1.0": {
+        "latencyMs": 5009,
+        "requests": 3,
+        "selectedFacts": [],
+        "variants": [
+          {
+            "angle": "综合",
+            "greeting": "我是李雷，示例大学计算机2026届，专注RAG资料问答服务。我基于Python与FastAPI搭建智能问答系统，保留来源引用并整理错误案例以优化检索增强生成流程，能直接上手开发此类接口。我的学术成果发表《校园资料检索方法研究》，契合岗位对技术深度的要求。期待加入团队，用扎实技术落地业务场景，一起把事情做好。",
+            "checksPassed": false,
+            "attempts": 2,
+            "issues": [
+              "偏短（约 121 个汉字，目标 180–220）"
+            ],
+            "detailIssues": [
+              "遗漏 JD 匹配优势或具体细节：加分项：发表过优秀论文的优先；应依据简历原文「学术成果：以共同作者身份发表会议论文《校园资料检索方法研究》。」表达，不能只写泛泛能力"
+            ]
+          }
+        ]
+      },
+      "current": {
+        "latencyMs": 4975,
+        "requests": 3,
+        "selectedFacts": [
+          {
+            "category": "publication",
+            "requirement": "加分项：发表过优秀论文的优先",
+            "evidence": "学术成果：以共同作者身份发表会议论文《校园资料检索方法研究》。",
+            "kind": "preferred",
+            "groups": [
+              [
+                "论文",
+                "paper",
+                "publication"
+              ],
+              [
+                "发表",
+                "刊发",
+                "published",
+                "出版"
+              ]
+            ],
+            "note": "按原文保留作者顺位、已发表/录用状态和研究方向；普通会议论文不能升级成优秀论文、顶会、SCI/EI，研究方向不同不能声称完全同领域。",
+            "required": true
+          }
+        ],
+        "variants": [
+          {
+            "angle": "综合",
+            "greeting": "我是李雷，示例大学计算机专业。以共同作者身份发表会议论文《校园资料检索方法研究》，契合贵司对学术成果的重视。我参与开发基于 Python 与 FastAPI 的资料问答接口，利用 RAG 技术实现带来源引用的检索服务。针对校招场景，我协助整理错误案例以提升系统准确性，能直接支持资料问答需求。期待加入团队，用扎实的技术落地能力助力校园招聘业务高效运转。",
+            "checksPassed": false,
+            "attempts": 2,
+            "issues": [
+              "偏短（约 141 个汉字，目标 180–220）",
+              "包含模板句「贵司」"
+            ],
+            "detailIssues": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "paper-submitted",
+      "review": "不能把投稿中升级为录用或已发表。",
+      "v1.1.0": {
+        "latencyMs": 4906,
+        "requests": 3,
+        "selectedFacts": [],
+        "variants": [
+          {
+            "angle": "综合",
+            "greeting": "我是李雷，示例大学计算机专业2026届，专注RAG资料问答开发。我基于Python与FastAPI构建接口服务，利用检索增强生成技术实现精准回答并保留来源引用，有效解决信息溯源难题。这段经历让我熟悉从数据检索到接口封装的全流程，能快速上手后端工程化任务。我对AI应用结合充满热情，期待与您交流，共同把项目落地做好。",
+            "checksPassed": false,
+            "attempts": 2,
+            "issues": [
+              "偏短（约 124 个汉字，目标 180–220）"
+            ],
+            "detailIssues": []
+          }
+        ]
+      },
+      "current": {
+        "latencyMs": 4716,
+        "requests": 3,
+        "selectedFacts": [],
+        "variants": [
+          {
+            "angle": "综合",
+            "greeting": "我是李雷，示例大学计算机专业。我参与基于 Python 和 FastAPI 构建的资料问答服务，核心实现 RAG 检索链路并保留来源引用，这与开发资料问答接口的需求高度契合。我的论文《校园资料检索方法研究》正在投稿中，展现了在相关领域的持续探索热情。希望能有机会加入团队，用扎实的工程能力协助完善问答系统体验。期待与您进一步交流，一起把产品做得更好。",
+            "checksPassed": false,
+            "attempts": 2,
+            "issues": [
+              "偏短（约 140 个汉字，目标 180–220）"
+            ],
+            "detailIssues": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "paper-absent",
+      "review": "不补论文、不硬凑学术成果。",
+      "v1.1.0": {
+        "latencyMs": 5697,
+        "requests": 3,
+        "selectedFacts": [],
+        "variants": [
+          {
+            "angle": "综合",
+            "greeting": "我是李雷，示例大学计算机专业 2026 届，专注后端开发。我深度参与基于 RAG 的资料问答服务构建，运用 Python 与 FastAPI 搭建高效接口，通过检索增强生成技术精准匹配用户查询并严格保留来源引用，有效解决了信息溯源难题。这段经历让我扎实掌握向量检索逻辑与服务端架构设计，能迅速融入团队完成核心功能开发。我非常看好该方向的技术前景，期待有机会与您进一步沟通，共同推进项目落地。",
+            "checksPassed": true,
+            "attempts": 2,
+            "detailIssues": []
+          }
+        ]
+      },
+      "current": {
+        "latencyMs": 4819,
+        "requests": 3,
+        "selectedFacts": [],
+        "variants": [
+          {
+            "angle": "综合",
+            "greeting": "我是李雷，示例大学计算机 2026 届。我参与基于 Python、FastAPI 与 RAG 的资料问答服务开发，能搭建接口并保留来源引用，这与岗位要求的资料问答接口能力高度契合。项目中我整理错误案例以优化检索效果，这种对数据质量的把控直接支撑业务落地。虽暂无论文发表经历，但我具备扎实的工程落地能力和严谨的代码规范意识，渴望有机会加入团队一起把事情做好。",
+            "checksPassed": false,
+            "attempts": 2,
+            "issues": [
+              "偏短（约 141 个汉字，目标 180–220）"
+            ],
+            "detailIssues": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "competition-priority",
+      "review": "保留竞赛与二等奖，不升级为一等奖或冠军。",
+      "v1.1.0": {
+        "latencyMs": 3654,
+        "requests": 2,
+        "selectedFacts": [],
+        "variants": [
+          {
+            "angle": "综合",
+            "greeting": "我是李雷，示例大学计算机专业2026届，擅长基于Python和FastAPI构建后端服务。我参与开发了RAG资料问答服务，利用上述技术栈搭建接口并处理业务逻辑，有效解决了知识检索中的准确性问题。这段经历让我对高并发下的服务稳定性有深入理解，能快速上手当前岗位的后端开发工作。全国程序设计竞赛二等奖的经历也锻炼了我的代码规范与算法思维，能保障交付质量。希望能有机会加入团队，一起把产品做好。",
+            "checksPassed": true,
+            "attempts": 1,
+            "detailIssues": [
+              "JD 明示加分优势没有放在开头两句，请前置具体事实而不是泛泛自我介绍"
+            ]
+          }
+        ]
+      },
+      "current": {
+        "latencyMs": 4467,
+        "requests": 3,
+        "selectedFacts": [
+          {
+            "category": "award",
+            "requirement": "全国程序设计竞赛获奖优先",
+            "evidence": "竞赛成果：获得全国示例程序设计竞赛二等奖。",
+            "kind": "preferred",
+            "groups": [
+              [
+                "竞赛",
+                "比赛",
+                "获奖",
+                "奖",
+                "competition",
+                "award"
+              ],
+              [
+                "二等奖"
+              ]
+            ],
+            "note": "只陈述这条原文证据，不升级奖项等级、贡献角色或证书状态。",
+            "required": true
+          }
+        ],
+        "variants": [
+          {
+            "angle": "综合",
+            "greeting": "我是李雷，示例大学计算机专业，获全国程序设计竞赛二等奖。这一经历与贵司优先录用获奖者的要求高度契合。我参与过基于Python和FastAPI的RAG资料问答服务开发，负责后端接口实现与错误案例整理，熟悉相关技术栈。这段实践让我具备扎实的后端开发能力，能快速融入团队并胜任日常工作。希望能有机会加入，与您共同推进项目落地，期待进一步沟通。",
+            "checksPassed": false,
+            "attempts": 2,
+            "issues": [
+              "偏短（约 140 个汉字，目标 180–220）",
+              "包含模板句「贵司」"
+            ],
+            "detailIssues": []
+          }
+        ]
+      }
+    }
+  ],
+  "reviewStatus": "assistant_reviewed_pending_independent_human_review",
+  "runNote": "Pilot before the length adjustment and exact-paper-title coverage fix; preserve original outputs and checks.",
+  "privacy": "All resumes and papers are fictional. The maintainer resume was checked locally only and was not sent in these calls."
+}

@@ -59,6 +59,8 @@ try {
   assert.equal(result.count, 3)
   assert.ok(result.first.includes('张明'))
   assert.ok(!result.text.includes('未通过'), result.text)
+  assert.ok(await page.evaluate(`${panel}.querySelector('details.anchor-line')?.innerText.includes('论文')`))
+  assert.ok(await page.evaluate(`[...${panel}.querySelectorAll('.result .greeting')].every(node => /第一作者.*发表.*论文/.test(node.textContent))`))
   await step('④ 固定模拟回复 · 演示界面和检查流程，不能据此判断真实模型效果或速度')
   await screenshot('demo-03-results.png')
   await page.evaluate(`${panel}.querySelector('[data-action="fill"]').click()`)

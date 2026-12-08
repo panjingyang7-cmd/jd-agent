@@ -10,6 +10,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm test
-      - run: npm run check
-      - run: python3 scripts/pack-extension.py
+      - run: npm run verify

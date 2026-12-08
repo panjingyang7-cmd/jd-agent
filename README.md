@@ -83,6 +83,8 @@ npm run pack:extension
 
 ## 项目结构
 
+维护与二次开发请看 [迭代、版本和发布流程](PUBLISHING.md)。`npm run verify` 完成检查和打包；本机实际安装目录另行配置，通过 `npm run extension:status` 核对、`npm run extension:sync` 备份同步，再在浏览器重新加载。
+
 | 目录 | 内容 |
 | --- | --- |
 | `extension/` | Manifest V3 扩展、面板、本地简历解析与生成逻辑 |

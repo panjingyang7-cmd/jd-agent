@@ -1,0 +1,43 @@
+name: Release extension
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check tag and source versions
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: python scripts/workflow.py validate --tag "$RELEASE_TAG"
+      - run: npm run verify
+      - run: npm run release:notes
+      - name: Publish verified ZIP without replacing existing assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ASSET="dist/jd-agent-extension-${RELEASE_TAG#v}.zip"
+          FILE="$(basename "$ASSET")"
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            REMOTE_DIGEST="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" --jq ".assets[] | select(.name == \"$FILE\") | .digest")"
+            if [ -n "$REMOTE_DIGEST" ]; then
+              LOCAL_DIGEST="sha256:$(sha256sum "$ASSET" | cut -d ' ' -f 1)"
+              [ "$LOCAL_DIGEST" = "$REMOTE_DIGEST" ] || { echo 'Existing asset differs; use a new version. Nothing replaced.'; exit 1; }
+            else
+              gh release upload "$RELEASE_TAG" "$ASSET" --repo "$GITHUB_REPOSITORY"
+            fi
+          else
+            gh release create "$RELEASE_TAG" "$ASSET" --repo "$GITHUB_REPOSITORY" --verify-tag --title "JD Agent $RELEASE_TAG" --notes-file build/release-notes.md --latest
+          fi

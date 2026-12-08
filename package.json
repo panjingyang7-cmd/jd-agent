@@ -7,6 +7,11 @@
     "node": ">=22"
   },
   "scripts": {
+    "verify": "python scripts/workflow.py prepare",
+    "release:check": "python scripts/workflow.py validate",
+    "release:notes": "python scripts/workflow.py notes",
+    "extension:status": "python scripts/workflow.py status",
+    "extension:sync": "python scripts/workflow.py sync",
     "test": "node --test tests/*.test.mjs",
     "check": "node scripts/check.mjs",
     "pack:extension": "python scripts/pack-extension.py",

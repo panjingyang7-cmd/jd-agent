@@ -1,27 +1,70 @@
-# 发布说明
+# 开发、检查与发布
 
-## 发布前
+本仓库是唯一源码来源。`extension/` 是扩展源码，`dist/` 和浏览器实际加载的安装目录是分发副本。只修改 Git 检出里的源码，再通过脚本同步副本；GitHub 推送本身不会更新浏览器正在运行的扩展。
 
-运行 `npm test` 与 `npm run check`，检查待提交文件。真实简历 `jd-agent/resume.md`、本地简历附件、`.env`、浏览器配置、`build/` 与 `dist/` 已在 `.gitignore` 中排除。不要强制添加这些文件。
+需要 Node.js 22+、Python 3.10+、Git。以下命令在仓库根目录执行。
 
-DSH 插件使用通用提示词与虚构 `resume.example.md`。本地 `resume.md` 不应出现在 Git 或 npm 发布包中。
+## 开始一轮修改
 
-## 扩展 ZIP
+先看 `git status` 和相关代码，明确复现步骤、预期行为与改动范围。问题可记录为 Issue；公开材料只使用虚构/脱敏输入。一个修复保留相关回归验证，再提交清晰的 commit。团队约定见 [AGENTS.md](AGENTS.md)。
+
+修改运行代码时先更新版本，例如：
 
 ```sh
-npm run pack:extension
+python scripts/workflow.py version 1.3.3 --note "描述这次具体修复"
 ```
 
-产物位于 `dist/`，仅包含 `extension/` 下的文件及项目许可证，可作为 GitHub Release 附件。用户解压后加载包含 `manifest.json` 的目录。
+例子中的版本需替换为高于当前版本的新版本。命令同步根包版本、扩展清单、面板页脚、README 包名和 CHANGELOG；DSH 也有改动时加 `--dsh`。之后完善 CHANGELOG 中的行为变化、验证与限制。纯文档或维护工具改动可以只提交，不强行升级程序版本。
 
-## GitHub
+## 一次检查并打包
 
-仓库建议名称 `jd-agent`，描述：`Resume-grounded recruiter greetings for BOSS Zhipin. Chrome/Edge extension + DSH plugin, bring your own LLM.`
+```sh
+npm run verify
+```
 
-Topics：`browser-extension`, `chrome-extension`, `job-search`, `resume`, `llm`, `openai-compatible`, `dsh-plugin`。
+依次检查版本/共用模块/已跟踪隐私文件，运行 JavaScript 与部署工具回归、语法检查、Git 空白检查，然后生成 ZIP 并同步本机 `dist/`。成功后在忽略的 `build/prepared-extension.json` 写入扩展文件摘要。检查失败不会留下本轮通过凭据。
 
-初版标签为 `v1.0.0`；当前优化版本为 `v1.1.0`。发布前核对默认分支、许可证、ZIP 安装和隐私说明；发布说明应区分真实验证与未验证功能。
+界面、页面提取或面板生命周期改动，还要执行：
 
-## 其他渠道
+```sh
+npm run verify -- --browser
+```
 
-Chrome / Edge 商店、DSH 插件目录属于独立发布渠道，本仓库发布不代表已经上架。投稿前核对各平台当前要求；需要页面截图、权限说明与隐私文档。不要提交个人简历、Key 或浏览器测试配置。
+浏览器脚本使用独立配置和虚构数据、本地固定回复，不访问真实模型。可用 `JD_BROWSER_PATH` 指定 Chrome 可执行文件。真实模型评测需要另行明确授权；不能把模拟结果说成真实文案质量。
+
+ZIP 为 `dist/jd-agent-extension-当前版本.zip`，只含扩展文件和许可证。同一批文件具有稳定的压缩元数据，便于校验重复构建。工作机与 CI 的文本换行差异仍可能产生不同字节，应以发布附件自身摘要为准。
+
+## 同步实际安装目录
+
+第一次在浏览器扩展「详细信息」中核对加载位置，再配置该现有目录：
+
+```sh
+python scripts/workflow.py configure "浏览器实际加载的现有目录"
+npm run extension:status
+npm run extension:sync
+```
+
+路径只保存在已忽略的 `build/workflow.local.json`，不进入 GitHub。同步要求源码与最近一次通过检查的摘要一致；先备份将覆盖的文件，再复制并逐项核对。备份与记录位于 `build/extension-backups/`、`build/installed-extension.json`，不会改动浏览器内的 Key 或简历。复制中途失败会尝试恢复旧文件，并保留备份供排查。
+
+`extension:status` 分开显示源码版本、安装目录中的文件版本和差异。**它不能确认浏览器已加载新版。** 同步后还要在浏览器重新加载扩展、刷新 BOSS 页面，核对扩展管理页和面板页脚版本；确认前不能宣称更新已生效。
+
+## 提交与 GitHub Release
+
+检查通过、审阅待提交文件后，提交并推送主分支。`Checks` 工作流会再次执行 `npm run verify`。真实简历 `jd-agent/resume.md`、`.env`、本机配置、浏览器测试目录、`build/` 和 `dist/` 不得强制加入提交。
+
+需要正式发布时，先确认主分支检查通过，核对版本和提交，再执行：
+
+```sh
+git tag v当前版本
+git push origin v当前版本
+```
+
+`v当前版本` 要换成清单里的实际版本，例如 `v1.3.3`。标签触发 [Release extension](.github/workflows/release.yml)：核对标签与清单，运行全套检查，打包，从当前版本 CHANGELOG 生成说明，创建 Release 并上传 ZIP。认证使用 GitHub Actions 自带的短期令牌，不在仓库保存个人凭据。
+
+已经存在且内容不同的同名附件会阻止上传；不覆盖附件，不强推/重写公开标签。修正已经发布的问题应使用新版本。新增的发布工作流需要首次新标签运行才能完成端到端验证；已有版本不通过改标签来补测。
+
+## 回退与未覆盖场景
+
+已推送的错误修改使用 `git revert 提交号` 产生可追踪的回退提交，重新测试，再用新版本发布和同步。不要为回退重写主分支历史。紧急恢复安装文件时先核对备份记录中的原目录与版本，恢复后仍需重新加载浏览器；配置和真实简历不参与源码回退。
+
+自动化测试不能证明所有 BOSS 页面或模型兼容性。Chrome/Edge 商店、DSH 插件目录是独立发布渠道，GitHub 发布不代表已经上架。发送前核对模型草稿，不承诺 star、准确率或求职结果。

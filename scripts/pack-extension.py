@@ -1,6 +1,6 @@
 """Package only the extension and its license; never include local resumes."""
 from pathlib import Path
-from zipfile import ZipFile, ZIP_DEFLATED
+from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 import json
 import argparse
 import shutil
@@ -13,12 +13,19 @@ version = json.loads((extension / "manifest.json").read_text(encoding="utf-8"))[
 output = root / "dist" / f"jd-agent-extension-{version}.zip"
 output.parent.mkdir(exist_ok=True)
 with ZipFile(output, "w", ZIP_DEFLATED) as archive:
+    def add_file(file, name):
+        # Stable metadata makes a CI rerun of identical source produce the same asset digest.
+        entry = ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+        entry.compress_type = ZIP_DEFLATED
+        entry.create_system = 3
+        entry.external_attr = 0o100644 << 16
+        archive.writestr(entry, file.read_bytes())
     for file in sorted(extension.rglob("*")):
         if file.is_file():
-            archive.write(file, file.relative_to(extension).as_posix())
+            add_file(file, file.relative_to(extension).as_posix())
             if args.sync_local:
                 target = root / 'dist' / file.relative_to(extension)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(file, target)
-    archive.write(root / "LICENSE", "LICENSE")
+    add_file(root / "LICENSE", "LICENSE")
 print(output)

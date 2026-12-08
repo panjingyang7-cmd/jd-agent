@@ -1,0 +1,143 @@
+"""Deployment regressions use disposable directories, never the real installed extension."""
+from pathlib import Path
+import importlib.util
+import json
+import shutil
+import tempfile
+import os
+import subprocess
+import sys
+import unittest
+from unittest.mock import patch
+
+SPEC = importlib.util.spec_from_file_location('workflow', Path(__file__).resolve().parents[1] / 'scripts/workflow.py')
+workflow = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(workflow)
+
+
+class WorkflowTests(unittest.TestCase):
+    def setUp(self):
+        test_parent = Path(__file__).resolve().parents[1] / 'build/workflow-tests'
+        test_parent.mkdir(parents=True, exist_ok=True)
+        self.temp = tempfile.TemporaryDirectory(dir=test_parent)
+        if not Path(self.temp.name).resolve().is_relative_to(test_parent.resolve()):
+            raise ValueError('Temporary test directory escaped build/workflow-tests')
+        self.addCleanup(self.temp.cleanup)
+        self.base = Path(self.temp.name).resolve()
+        self.root = self.base / 'source'
+        self.target = self.base / 'installed'
+        self.root.mkdir()
+        self.target.mkdir()
+        workflow.write_json(self.root / 'extension/manifest.json', {'name': 'JD Agent test', 'version': '1.3.2'})
+        workflow.write_json(self.root / 'package.json', {'version': '1.3.2'})
+        (self.root / 'extension/panel.html').write_text('JD 打招呼助手 v1.3.2 · test', encoding='utf-8')
+        (self.root / 'README.md').write_text('extension-1.3.2.zip', encoding='utf-8')
+        (self.root / 'CHANGELOG.md').write_text('# 更新\n\n## 1.3.2\n\n- test\n', encoding='utf-8')
+        workflow.write_json(self.root / 'jd-agent/package.json', {'version': '1.3.2', 'files': ['matching.js', 'engineering.js', 'identity.js']})
+        (self.root / 'extension/src/core').mkdir(parents=True)
+        for name in ['matching.js', 'engineering.js', 'identity.js']:
+            for folder in ['extension/src/core', 'jd-agent']:
+                (self.root / folder / name).write_text('// fixture', encoding='utf-8')
+        workflow.write_json(self.target / 'manifest.json', {'name': 'JD Agent test', 'version': '1.0.0'})
+        (self.target / 'panel.html').write_text('old panel', encoding='utf-8')
+        (self.target / 'private-note.txt').write_text('preserve local unrelated file', encoding='utf-8')
+        workflow.write_json(self.root / workflow.CONFIG, {'installedExtensionDir': str(self.target)})
+        self.git = patch.object(workflow.subprocess, 'check_output', return_value=b'')
+        self.git.start()
+        self.addCleanup(self.git.stop)
+
+    def prepare_receipt(self):
+        workflow.write_json(self.root / workflow.PREPARED, {'files': workflow.source_files(self.root)})
+
+    def test_validation_rejects_footer_tag_and_shared_module_drift(self):
+        self.assertEqual(workflow.validate(self.root, 'v1.3.2'), '1.3.2')
+        with self.assertRaisesRegex(ValueError, 'tag'):
+            workflow.validate(self.root, 'v1.3.3')
+        (self.root / 'extension/panel.html').write_text('v1.0.0', encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'footer'):
+            workflow.validate(self.root)
+
+    def test_private_files_cannot_be_tracked_for_release(self):
+        with patch.object(workflow.subprocess, 'check_output', return_value=b'jd-agent/resume.md\0'):
+            with self.assertRaisesRegex(ValueError, 'Private'):
+                workflow.validate(self.root)
+
+    def test_version_updates_manifest_footer_changelog_and_optional_dsh(self):
+        workflow.change_version(self.root, '1.3.3', 'Fix fixture identity', dsh=True)
+        self.assertEqual(workflow.validate(self.root, 'v1.3.3'), '1.3.3')
+        self.assertEqual(workflow.read_json(self.root / 'jd-agent/package.json')['version'], '1.3.3')
+        self.assertIn('extension-1.3.3.zip', (self.root / 'README.md').read_text(encoding='utf-8'))
+        with self.assertRaisesRegex(ValueError, 'higher version'):
+            workflow.change_version(self.root, '1.3.2', 'cannot reuse')
+
+    def test_sync_requires_current_checks_before_writing(self):
+        with self.assertRaisesRegex(ValueError, 'verify'):
+            workflow.sync_extension(self.root)
+        self.prepare_receipt()
+        (self.root / 'extension/panel.html').write_text('JD 打招呼助手 v1.3.2 · changed after test', encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'verify'):
+            workflow.sync_extension(self.root)
+        self.assertEqual((self.target / 'panel.html').read_text(), 'old panel')
+
+    def test_sync_backs_up_verifies_and_preserves_unrelated_local_files(self):
+        self.prepare_receipt()
+        receipt = workflow.sync_extension(self.root)
+        self.assertEqual(workflow.differences(self.root, self.target), [])
+        self.assertEqual((Path(receipt['backup']) / 'panel.html').read_text(), 'old panel')
+        self.assertEqual((self.target / 'private-note.txt').read_text(), 'preserve local unrelated file')
+        self.assertIn('not verified', receipt['browserLoadedVersion'])
+        self.assertEqual(workflow.sync_extension(self.root)['changedFiles'], 0)
+
+    def test_wrong_extension_and_source_directory_are_not_deployment_targets(self):
+        workflow.write_json(self.target / 'manifest.json', {'name': 'another app', 'version': '1.0.0'})
+        with self.assertRaisesRegex(ValueError, 'same extension'):
+            workflow.target_directory(self.root)
+        workflow.write_json(self.root / workflow.CONFIG, {'installedExtensionDir': str(self.root / 'extension')})
+        with self.assertRaisesRegex(ValueError, 'outside'):
+            workflow.target_directory(self.root)
+
+    def test_destination_link_cannot_write_outside_installed_directory(self):
+        outside = self.base / 'outside'
+        outside.mkdir()
+        try:
+            (self.target / 'src').symlink_to(outside, target_is_directory=True)
+        except OSError:
+            self.skipTest('Directory symlinks are unavailable for this Windows account')
+        self.prepare_receipt()
+        with self.assertRaisesRegex(ValueError, 'escapes'):
+            workflow.sync_extension(self.root)
+        self.assertEqual(list(outside.iterdir()), [])
+
+    def test_partial_copy_failure_restores_previous_files(self):
+        self.prepare_receipt()
+        original = shutil.copy2
+        writes = 0
+        def fail_second(source, destination, *args, **kwargs):
+            nonlocal writes
+            if Path(source).is_relative_to(self.root / 'extension'):
+                writes += 1
+                if writes == 2:
+                    raise OSError('injected copy failure')
+            return original(source, destination, *args, **kwargs)
+        with patch.object(workflow.shutil, 'copy2', side_effect=fail_second):
+            with self.assertRaisesRegex(OSError, 'injected'):
+                workflow.sync_extension(self.root)
+        self.assertEqual(workflow.read_json(self.target / 'manifest.json')['version'], '1.0.0')
+        self.assertEqual((self.target / 'panel.html').read_text(), 'old panel')
+        self.assertFalse((self.root / 'build/installed-extension.json').exists())
+
+    def test_zip_is_reproducible_when_only_file_timestamps_change(self):
+        (self.root / 'scripts').mkdir()
+        script = self.root / 'scripts/pack-extension.py'
+        shutil.copy2(Path(__file__).resolve().parents[1] / 'scripts/pack-extension.py', script)
+        (self.root / 'LICENSE').write_text('fixture license', encoding='utf-8')
+        subprocess.run([sys.executable, str(script)], check=True, capture_output=True)
+        archive = self.root / 'dist/jd-agent-extension-1.3.2.zip'
+        first = archive.read_bytes()
+        os.utime(self.root / 'extension/panel.html', (1700000000, 1700000000))
+        subprocess.run([sys.executable, str(script)], check=True, capture_output=True)
+        self.assertEqual(archive.read_bytes(), first)
+
+
+if __name__ == '__main__':
+    unittest.main()

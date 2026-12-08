@@ -31,7 +31,13 @@
         </div>
       </header>
 
+      <nav class="workspace-nav" id="workspaceNav" aria-label="工作区">
+        <button type="button" id="btnCompose" aria-pressed="true" aria-controls="composeView">填写资料</button>
+        <button type="button" id="btnDrafts" aria-pressed="false" aria-controls="draftsView">查看草稿 <span id="draftCount" class="nav-count">0</span></button>
+      </nav>
+
       <main class="main" id="viewMain">
+        <div class="workspace-page" id="composeView">
         <button class="setup-banner hidden" id="setupBanner" type="button">
           <span class="banner-dot"></span>
           <span>先配置模型 API，才能生成打招呼</span>
@@ -42,25 +48,29 @@
 
         <section class="card jd-card" id="jdCard">
           <div class="card-head">
-            <span class="card-title">招聘 JD</span>
-            <div class="card-actions">
-              <button class="mini" id="btnReadPage" type="button" title="从当前 BOSS 直聘页面读取职位描述">读取页面</button>
-              <button class="mini" id="btnShot" type="button" title="上传或粘贴 JD 截图">截图识别</button>
-              <button class="mini" id="btnClearJd" type="button" title="清空 JD">清空</button>
-            </div>
+            <h2 class="card-title"><span class="step-number">02</span>目标岗位</h2>
+            <button class="link subtle" id="btnClearJd" type="button" title="清空 JD">清空</button>
           </div>
+          <p class="section-hint">读取当前职位，或粘贴职责与任职要求。</p>
+            <div class="card-actions">
+              <button class="mini ghost" id="btnReadPage" type="button" title="从当前 BOSS 直聘页面读取职位描述">读取页面</button>
+              <button class="mini" id="btnShot" type="button" title="上传或粘贴 JD 截图">截图识别</button>
+            </div>
           <div class="page-read hidden" id="pageReadPreview" role="region" aria-label="页面读取预览">
             <p id="pageReadSummary" role="status"></p>
+            <p id="pageReadMeta" class="muted"></p>
+            <ul id="pageReadWarnings" class="read-warnings hidden"></ul>
             <div id="pageReadChoices" class="hidden">
               <label for="pageSourceChoice">选择当前职位</label>
               <select class="input" id="pageSourceChoice"></select>
               <button class="mini" id="btnUsePageSource" type="button">使用所选职位</button>
               <button class="mini" id="btnKeepCurrentJd" type="button">保留当前 JD</button>
             </div>
-            <details id="pageReadDetails" class="hidden"><summary>查看职责、要求和筛选说明</summary><div id="pageReadSections"></div></details>
+            <details id="pageReadDetails" class="hidden"><summary>分区核对与筛选说明</summary><div id="pageReadSections"></div></details>
           </div>
           <div class="jd-editor" id="jdEditor">
-            <textarea id="jdInput" placeholder="粘贴 JD 全文，或点右上角「截图识别」上传 / Ctrl+V 粘贴截图"></textarea>
+            <label class="editor-label" for="jdInput">生成使用的 JD <span>可直接编辑</span></label>
+            <textarea id="jdInput" placeholder="粘贴岗位职责、任职要求和优先条件；也可读取页面或粘贴截图。"></textarea>
             <div class="shot-preview hidden" id="shotPreview">
               <img id="shotImg" alt="JD 截图预览" />
               <div class="shot-mask hidden" id="shotMask"><span class="spinner"></span><span id="shotMaskText">识别中…</span></div>
@@ -68,24 +78,26 @@
             </div>
             <div class="drop-hint hidden" id="dropHint">松开鼠标，识别这张截图</div>
           </div>
-          <div class="jd-foot">
+          <div class="jd-foot" id="jdFoot">
             <span class="muted" id="jdCount">0 字</span>
             <span class="muted">支持 Ctrl+V 粘贴截图</span>
           </div>
         </section>
 
+        <section class="card generation-card">
+        <div class="card-head"><h2 class="card-title"><span class="step-number">03</span>生成偏好</h2></div>
         <div class="options">
           <div class="field">
             <label>风格</label>
-            <div class="segmented" id="styleGroup">
+            <div class="segmented" id="styleGroup" role="group" aria-label="表达风格">
               <button type="button" data-style="亲和真诚" class="active">亲和真诚</button>
               <button type="button" data-style="专业干练">专业干练</button>
               <button type="button" data-style="简洁高效">简洁高效</button>
             </div>
           </div>
           <div class="field variants">
-            <label>版本</label>
-            <div class="segmented small" id="variantGroup">
+            <label>数量</label>
+            <div class="segmented small" id="variantGroup" role="group" aria-label="草稿数量">
               <button type="button" data-count="1">1</button>
               <button type="button" data-count="2">2</button>
               <button type="button" data-count="3" class="active">3</button>
@@ -93,10 +105,13 @@
           </div>
         </div>
 
-        <button class="primary" id="btnGenerate" type="button"><span id="btnGenerateText">生成打招呼</span></button>
-        <div class="status hidden" id="status"></div>
+        </section>
+        </div>
 
-        <section class="results" id="results">
+        <div class="workspace-page hidden" id="draftsView">
+          <div class="drafts-heading"><div><h2>打招呼草稿</h2><p>选择一版，核对后复制或填入聊天框。</p></div><button class="mini hidden" id="btnCancelGeneration" type="button">取消生成</button></div>
+          <div class="status hidden" id="status" role="status"></div>
+          <section class="results" id="results">
           <div class="empty" id="emptyState">
             <svg viewBox="0 0 96 72" fill="none" aria-hidden="true">
               <rect x="14" y="10" width="52" height="46" rx="7" fill="#e8f8f8" stroke="#bfe9e9" />
@@ -109,7 +124,13 @@
             <p>上传简历、贴入 JD<br />生成一条能直接发出去的开场白</p>
           </div>
         </section>
+        </div>
       </main>
+
+      <footer class="compose-actions" id="composeActions">
+        <button class="primary" id="btnGenerate" type="button"><span id="btnGenerateText">生成打招呼</span></button>
+        <p class="generation-note">生成时会将简历和 JD 发给你配置的模型。</p>
+      </footer>
 
       <main class="main hidden" id="viewSettings">
         <div class="settings-head">
@@ -174,7 +195,7 @@
           </div>
         </section>
 
-        <p class="version">JD 打招呼助手 v1.4.1 · 只生成文字，不会替你发送消息</p>
+        <p class="version">JD 打招呼助手 v1.5.0 · 只生成文字，不会替你发送消息</p>
       </main>
 
       <div class="toast hidden" id="toast"></div>

@@ -46,6 +46,7 @@ const state = {
   readError: '',
   reading: false,
   jdRevision: 0,
+  workspace: 'compose',
 }
 
 let toastTimer = 0
@@ -95,10 +96,11 @@ async function init() {
 
   if (state.results.length > 0) {
     renderResults()
+    showWorkspace('drafts')
     const ago = formatAgo(state.restoredAt)
     setStatus(`已恢复上次生成的 ${state.results.length} 个版本${ago ? ` · ${ago}` : ''}`)
     window.setTimeout(() => {
-      $('results').scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+      $('viewMain').scrollTop = 0
     }, 180)
   }
 }
@@ -141,6 +143,8 @@ function setStatus(text, kind = '') {
 
 function setBusy(busy) {
   state.busy = busy
+  updateDraftCount()
+  $('btnCancelGeneration').classList.toggle('hidden', !busy)
   $('btnClearJd').disabled = busy
   $('btnClearAll').disabled = busy
   $('btnReadPage').disabled = busy
@@ -149,6 +153,20 @@ function setBusy(busy) {
   button.disabled = !busy && (state.readPending || state.reading)
   button.classList.toggle('busy', busy)
   $('btnGenerateText').textContent = busy ? '取消生成' : '生成打招呼'
+}
+
+function showWorkspace(view) {
+  state.workspace = view
+  $('composeView').classList.toggle('hidden', view !== 'compose')
+  $('draftsView').classList.toggle('hidden', view !== 'drafts')
+  $('composeActions').classList.toggle('hidden', view !== 'compose' || !$('viewSettings').classList.contains('hidden'))
+  $('btnCompose').setAttribute('aria-pressed', String(view === 'compose'))
+  $('btnDrafts').setAttribute('aria-pressed', String(view === 'drafts'))
+  $('viewMain').scrollTop = 0
+}
+
+function updateDraftCount() {
+  $('draftCount').textContent = state.busy ? '…' : String(state.results.length)
 }
 
 function updateSetupBanner() {
@@ -188,9 +206,10 @@ function renderResume() {
   if (state.resumeEditing) {
     const text = state.resume ? state.resume.text : ''
     card.innerHTML = `
-      <div class="card-head"><span class="card-title">我的简历</span><span class="muted">编辑后保存</span></div>
+      <div class="card-head"><h2 class="card-title"><span class="step-number">01</span>我的简历</h2><span class="muted">编辑后保存</span></div>
       <textarea class="resume-textarea" id="resumeInput" placeholder="把简历内容粘贴到这里……">${esc(text)}</textarea>
       <div class="resume-edit-actions">
+        <button class="mini" type="button" data-action="pick-resume">更换文件</button>
         <button class="mini" type="button" data-action="cancel-resume">取消</button>
         <button class="mini primary-mini" type="button" data-action="save-resume">保存简历</button>
       </div>`
@@ -199,7 +218,7 @@ function renderResume() {
 
   if (!state.resume) {
     card.innerHTML = `
-      <div class="card-head"><span class="card-title">我的简历</span><span class="warn-tag">必填</span></div>
+      <div class="card-head"><h2 class="card-title"><span class="step-number">01</span>我的简历</h2><span class="warn-tag">必填</span></div>
       <div class="dropzone" id="resumeDrop">
         <div class="dz-icon">↑</div>
         <div class="dz-title">上传你的简历</div>
@@ -214,17 +233,13 @@ function renderResume() {
     return
   }
 
-  const kind = (fileKind(state.resume.fileName) || 'txt').toUpperCase()
   const name = state.settings.name || guessName(state.resume.text) || '我的简历'
-  const meta = `${state.resume.fileName || '粘贴的文本'} · ${state.resume.text.length.toLocaleString('zh-CN')} 字`
   card.innerHTML = `
-    <div class="card-head"><span class="card-title">我的简历</span><span class="ok-tag">已就绪</span></div>
-    <div class="resume-summary">
-      <div class="file-badge">${esc(kind === 'TEXT' || kind === 'MARKDOWN' ? 'TXT' : kind)}</div>
-      <div class="resume-info"><strong>${esc(name)}</strong><span>${esc(meta)}</span></div>
-      <button class="mini" type="button" data-action="pick-resume">更换</button>
-    </div>
-    <p class="tip"><button class="link" type="button" data-action="edit-resume">查看 / 编辑简历文本</button></p>`
+    <div class="resume-ready">
+      <div><h2 class="card-title"><span class="step-number">01</span>我的简历 <span class="ok-tag">已就绪</span></h2>
+        <p class="resume-ready-meta">${esc(name)} · ${state.resume.text.length.toLocaleString('zh-CN')} 字 <span class="resume-file">· ${esc(state.resume.fileName || '粘贴的文本')}</span></p></div>
+      <button class="mini" type="button" data-action="edit-resume">管理</button>
+    </div>`
 }
 
 function bindResumeDrop() {
@@ -365,7 +380,14 @@ function clearPageRead() {
   state.readPending = false
   state.readError = ''
   state.page = { title: '', company: '', isChat: false }
+  $('pageReadDetails').open = false
   renderReadPreview()
+}
+
+function updateJdPresentation() {
+  const reviewing = !!state.page?.readMeta && !state.readPending && !state.readError && $('pageReadDetails').open
+  $('jdEditor').classList.toggle('hidden', reviewing)
+  $('jdFoot').classList.toggle('hidden', reviewing)
 }
 
 function renderReadPreview() {
@@ -374,6 +396,10 @@ function renderReadPreview() {
   $('pageReadPreview').classList.toggle('hidden', !show)
   $('pageReadChoices').classList.toggle('hidden', !state.readPending)
   $('pageReadDetails').classList.toggle('hidden', !meta || state.readPending || !!state.readError)
+  $('pageReadPreview').classList.toggle('read-attention', state.readPending || !!state.readError)
+  $('pageReadMeta').classList.toggle('hidden', !meta || state.readPending || !!state.readError)
+  $('pageReadWarnings').classList.add('hidden')
+  updateJdPresentation()
   if (!state.busy) $('btnGenerate').disabled = state.readPending || state.reading
   if (!show) return
   if (state.readPending) {
@@ -389,10 +415,18 @@ function renderReadPreview() {
     return
   }
   if (state.readError) { $('pageReadSummary').textContent = state.readError; return }
-  const changes = [meta.skippedBlocks && `略去 ${meta.skippedBlocks} 处操作/隐藏信息`, meta.removedLines && `过滤 ${meta.removedLines} 行按钮或福利`, meta.omittedLines && `精简 ${meta.omittedLines} 条内容`].filter(Boolean)
-  $('pageReadSummary').textContent = `读取记录：${state.page.title || '职位详情'}${state.page.company ? ` · ${state.page.company}` : ''}\n原文 ${meta.originalChars} 字符，整理后 ${meta.keptChars} 字符。${changes.length ? '\n' + changes.join('；') + '。' : ''}\n${(meta.warnings || []).join('\n') || '生成前可在下方编辑 JD，核对岗位和要求。'}`
+  const changes = [meta.skippedBlocks && `略去 ${meta.skippedBlocks} 处操作或隐藏信息`, meta.removedLines && `过滤 ${meta.removedLines} 行按钮或福利`, meta.omittedLines && `精简 ${meta.omittedLines} 条内容`].filter(Boolean)
+  $('pageReadSummary').textContent = state.page.title || '已读取当前职位'
+  $('pageReadMeta').textContent = `已读取 · ${meta.keptChars.toLocaleString('zh-CN')} 字符${state.page.company ? ` · ${state.page.company}` : ''}`
+  const warnings = meta.warnings || []
+  $('pageReadWarnings').replaceChildren(...warnings.map(warning => {
+    const item = document.createElement('li')
+    item.textContent = warning
+    return item
+  }))
+  $('pageReadWarnings').classList.toggle('hidden', !warnings.length)
   const labels = { duties: '岗位职责', requirements: '任职要求', preferred: '优先条件', background: '业务背景', other: '其他职位信息' }
-  $('pageReadSections').innerHTML = Object.entries(labels).filter(([key]) => meta.sections?.[key]?.length).map(([key, label]) => `<strong>${label}</strong><pre>${esc(meta.sections[key].join('\n'))}</pre>`).join('') + '<p>优先保留职责、要求和优先条件；略去操作按钮和福利，公司背景最多保留约 800 字符。复杂页面仍需核对。</p>'
+  $('pageReadSections').innerHTML = Object.entries(labels).filter(([key]) => meta.sections?.[key]?.length).map(([key, label]) => `<section class="read-section"><h3>${label}<span>${meta.sections[key].length} 条</span></h3><ul>${meta.sections[key].map(line => `<li>${esc(line)}</li>`).join('')}</ul></section>`).join('') + `<p class="read-filter-note">原文 ${meta.originalChars} 字符 → 整理后 ${meta.keptChars} 字符。${esc(changes.join('；'))}${changes.length ? '。' : ''}优先保留职责、要求和优先条件；公司背景最多保留约 800 字符。收起分区后可编辑正文。</p>`
 }
 
 async function readPage(candidateId) {
@@ -411,6 +445,7 @@ async function readPage(candidateId) {
       return
     }
     if (result.ok) {
+      $('pageReadDetails').open = false
       state.readPending = false
       state.readError = ''
       state.readCandidates = []
@@ -418,6 +453,7 @@ async function readPage(candidateId) {
       setJd(result.page.jd, { fromPage: true })
       renderReadPreview()
       persistView()
+      $('jdCard').scrollIntoView({ behavior: 'smooth', block: 'start' })
       toast('已读取所选职位并筛选内容，请核对预览')
     } else {
       state.readCandidates = result.page?.candidates || []
@@ -575,6 +611,8 @@ function renderSettings() {
 }
 
 function openSettings() {
+  $('workspaceNav').classList.add('hidden')
+  $('composeActions').classList.add('hidden')
   $('viewMain').classList.add('hidden')
   $('viewSettings').classList.remove('hidden')
   $('viewSettings').scrollTop = 0
@@ -582,6 +620,8 @@ function openSettings() {
 }
 
 function closeSettings() {
+  $('workspaceNav').classList.remove('hidden')
+  $('composeActions').classList.toggle('hidden', state.workspace !== 'compose')
   $('viewSettings').classList.add('hidden')
   $('viewMain').classList.remove('hidden')
 }
@@ -746,9 +786,11 @@ async function loadModelList() {
 function renderSegments() {
   document.querySelectorAll('#styleGroup button').forEach((button) => {
     button.classList.toggle('active', button.dataset.style === state.style)
+    button.setAttribute('aria-pressed', String(button.dataset.style === state.style))
   })
   document.querySelectorAll('#variantGroup button').forEach((button) => {
     button.classList.toggle('active', Number(button.dataset.count) === state.variants)
+    button.setAttribute('aria-pressed', String(Number(button.dataset.count) === state.variants))
   })
 }
 
@@ -759,12 +801,13 @@ function angleLabels(count) {
 function renderSkeletons(labels = angleLabels(state.variants)) {
   const results = $('results')
   results.innerHTML = ''
-  for (const label of labels) {
+  for (const [index, label] of labels.entries()) {
     const card = document.createElement('article')
     card.className = 'result skeleton'
     card.dataset.angle = label
     card.innerHTML = `
-      <div class="result-head"><span class="pill">${esc(label)}</span><span class="badge" data-role="state">生成中…</span></div>
+      <div class="result-head"><span class="result-number">版本 ${String(index + 1).padStart(2, '0')}</span><span class="badge" data-role="state">生成中…</span></div>
+      <p class="result-focus">表达侧重：${esc(label)}</p>
       <div class="greeting">
         <div class="sk-line"></div><div class="sk-line"></div><div class="sk-line short"></div>
       </div>`
@@ -834,7 +877,7 @@ async function onGenerate() {
   state.anchors = null
   state.abort = new AbortController()
   renderSkeletons()
-  $('results').scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  showWorkspace('drafts')
   setStatus(
     state.settings.jdAnchors === false
       ? '正在生成，通常需要十几秒…'
@@ -888,15 +931,14 @@ async function onGenerate() {
     renderResults()
     const saved = await persistView({ updateRecent: true })
     if (!saved) toast('结果已生成，但本机保存失败；请先复制，避免切页丢失', 'error')
-    $('results').scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    $('viewMain').scrollTop = 0
     const seconds = Math.max(1, Math.round((Date.now() - startedAt) / 1000))
     const failed = variants.filter((item) => !item.checksPassed).length
     if (failures.length > 0) {
       setStatus(`已生成 ${variants.length} / ${variants.length + failures.length} 个版本；${failures.map(item => `${item.angle}：${item.message}`).join('；')} · ${seconds} 秒`, 'error')
     } else if (failed > 0) {
-      const failedIssues = [...new Set(variants.filter((item) => !item.checksPassed).flatMap((item) => item.issues || []))].slice(0, 2)
       setStatus(
-        `已生成 ${variants.length} 个版本（${failed} 个未通过：${failedIssues.join('；') || '请核对'}） · ${seconds} 秒`,
+        `已生成 ${variants.length} 个版本 · ${failed} 个需核对，展开卡片查看 · ${seconds} 秒`,
         'error',
       )
     } else {
@@ -925,6 +967,7 @@ async function onGenerate() {
 }
 
 function renderEmptyState() {
+  updateDraftCount()
   $('results').innerHTML = `
     <div class="empty" id="emptyState">
       <svg viewBox="0 0 96 72" fill="none" aria-hidden="true">
@@ -951,6 +994,7 @@ function resultNotice() {
 }
 
 function renderResults() {
+  updateDraftCount()
   const results = $('results')
   results.innerHTML = ''
   if (!state.results.length) {
@@ -970,11 +1014,14 @@ function renderResults() {
   const avoidedWords = state.anchors && Array.isArray(state.anchors.unsupported) ? state.anchors.unsupported : []
   const facts = state.anchors?.facts || []
   const engineering = state.anchors?.engineering?.selected || []
+  const evidence = document.createElement('details')
+  evidence.className = 'evidence-drawer'
+  evidence.innerHTML = '<summary>查看匹配依据与技术缺口</summary><p class="evidence-intro">下列内容用于说明草稿依据，请结合原始简历核对。</p>'
   if (engineering.length) {
     const details = document.createElement('details')
     details.className = 'anchor-line'
     const summary = document.createElement('summary')
-    summary.textContent = `岗位工程事实：${engineering.map(fact => fact.label).join(' / ')}（查看选择依据）`
+    summary.textContent = `岗位工程事实 · ${engineering.length} 条`
     details.appendChild(summary)
     const list = document.createElement('ul')
     for (const fact of engineering) {
@@ -983,13 +1030,13 @@ function renderResults() {
       list.appendChild(item)
     }
     details.appendChild(list)
-    results.appendChild(details)
+    evidence.appendChild(details)
   }
   if (facts.length) {
     const details = document.createElement('details')
     details.className = 'anchor-line'
     const summary = document.createElement('summary')
-    summary.textContent = `本次匹配依据：${facts.filter(fact => fact.required).map(fact => fact.requirement).join(' / ')}（查看简历原文）`
+    summary.textContent = `论文、奖项等匹配事实 · ${facts.length} 条`
     details.appendChild(summary)
     const list = document.createElement('ul')
     for (const fact of facts) {
@@ -998,7 +1045,7 @@ function renderResults() {
       list.appendChild(item)
     }
     details.appendChild(list)
-    results.appendChild(details)
+    evidence.appendChild(details)
   }
   if (anchorWords.length > 0 || avoidedWords.length > 0) {
     const line = document.createElement('div')
@@ -1009,7 +1056,7 @@ function renderResults() {
       : facts.length ? '本版优先突出已核对的论文、奖项等个人事实' : '未提炼出直接重合的技术关键词，请核对实际匹配情况')
     if (avoidedWords.length > 0) parts.push(`没有项目依据、不能声称做过：${avoidedWords.join(' / ')}`)
     line.textContent = parts.join('；')
-    results.appendChild(line)
+    evidence.appendChild(line)
   }
 
   state.results.forEach((variant, index) => {
@@ -1020,9 +1067,12 @@ function renderResults() {
     const head = document.createElement('div')
     head.className = 'result-head'
     head.innerHTML = `
-      <span class="pill">${esc(variant.angle)}</span>
-      <span class="badge ${variant.checksPassed ? 'ok' : 'warn'}">${variant.checksPassed ? '自检通过' : '未通过自检'}</span>
-      <button class="mini" type="button" data-action="copy" data-index="${index}">复制</button>`
+      <span class="result-number">版本 ${String(index + 1).padStart(2, '0')}</span>
+      <span class="badge ${variant.checksPassed ? 'ok' : 'warn'}">${variant.checksPassed ? '规则检查通过' : '需核对'}</span>
+      <button class="mini" type="button" aria-label="复制版本 ${index + 1}" data-action="copy" data-index="${index}">复制</button>`
+    const focus = document.createElement('p')
+    focus.className = 'result-focus'
+    focus.textContent = `表达侧重：${variant.angle || '综合'}`
 
     const greeting = document.createElement('p')
     greeting.className = 'greeting'
@@ -1035,23 +1085,25 @@ function renderResults() {
     count.textContent = `${variant.greeting.length} 字 · ${hanziCount(variant.greeting)} 汉字`
     const actions = document.createElement('div')
     actions.className = 'foot-actions'
-    actions.innerHTML = `<button class="mini ghost" type="button" data-action="fill" data-index="${index}">填入聊天框</button>`
+    actions.innerHTML = `<button class="mini ghost" type="button" aria-label="将版本 ${index + 1} 填入聊天框" data-action="fill" data-index="${index}">填入聊天框</button>`
     foot.appendChild(count)
     foot.appendChild(actions)
 
     card.appendChild(head)
+    card.appendChild(focus)
     card.appendChild(greeting)
     card.appendChild(foot)
 
     if (!variant.checksPassed && Array.isArray(variant.issues) && variant.issues.length) {
-      const issues = document.createElement('div')
+      const issues = document.createElement('details')
       issues.className = 'issues'
-      issues.innerHTML = `<strong>建议手动调整：</strong><ul>${variant.issues.map((issue) => `<li>${esc(issue)}</li>`).join('')}</ul>`
+      issues.innerHTML = `<summary>需核对 ${variant.issues.length} 项 · 查看原因</summary><ul>${variant.issues.map((issue) => `<li>${esc(issue)}</li>`).join('')}</ul>`
       card.appendChild(issues)
     }
 
     results.appendChild(card)
   })
+  if (engineering.length || facts.length || anchorWords.length || avoidedWords.length) results.appendChild(evidence)
 }
 
 /* ---------------- 复制 / 填入 ---------------- */
@@ -1132,6 +1184,13 @@ function closePanel() {
 /* ---------------- 事件 ---------------- */
 
 function bind() {
+  $('btnCompose').addEventListener('click', () => showWorkspace('compose'))
+  $('btnDrafts').addEventListener('click', () => showWorkspace('drafts'))
+  $('btnCancelGeneration').addEventListener('click', onGenerate)
+  $('pageReadDetails').addEventListener('toggle', () => {
+    updateJdPresentation()
+    if ($('pageReadDetails').open) $('pageReadPreview').scrollIntoView({ behavior: 'smooth', block: 'start' })
+  })
   $('btnClose').addEventListener('click', closePanel)
   $('btnSettings').addEventListener('click', openSettings)
   $('btnBack').addEventListener('click', closeSettings)

@@ -63,6 +63,7 @@ try {
   assert.deepEqual(await readDrafts(other),expected)
   assert.ok(await other.evaluate(`${panel}.getElementById('results').innerText.includes('可能对应之前浏览的职位')`))
   checks.push('new tab restores recent drafts with provenance notice')
+  await page.send('Page.bringToFront')
   await page.evaluate(`(() => { const w = ${panel}.defaultView; const original = w.fetch.bind(w); w.fetch=async (...args) => { const body=args[1]?.body ? JSON.parse(args[1].body) : {}; if(body.max_tokens===1600) await new Promise(()=>{}); return original(...args) }; ${panel}.getElementById('btnGenerate').click(); })()`)
   await page.waitFor(`${panel}.querySelectorAll('.skeleton').length > 0`)
   // Trigger input autosave while no replacement version has finished.
@@ -88,11 +89,13 @@ try {
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `if(location.pathname === '/panel.html') { const key='jdagent.view:'+(new URLSearchParams(location.search).get('tab') || 'default'); const view={jd:'虚构岗位',jdAtGeneration:'虚构岗位',results:[{angle:'综合',greeting:${JSON.stringify('我是XXX，参与虚构任务服务开发。')},checksPassed:true}]}; localStorage.setItem(key,JSON.stringify(view)); }` })
   await page.send('Page.reload',{ignoreCache:true})
   await ready(page,1)
+  await page.evaluate(`${panel}.querySelectorAll('details.issues').forEach(node=>node.open=true)`)
   assert.ok(await page.evaluate(`${panel}.getElementById('results').innerText.includes('姓名占位符')`))
   checks.push('restored historical placeholder drafts are marked for review')
   await writeFile('build/persistence-check.json',JSON.stringify({fictional:true,modelCalls:'local fixed replies only',checks},null,2)+'\n')
   console.log('Persistence browser checks passed:',JSON.stringify(checks))
 } catch(error) {
+  if(page) await page.send('Page.bringToFront').catch(()=>{})
   if(page) await page.screenshot(resolve('build/persistence-failure.png')).catch(()=>{})
   throw error
 } finally {

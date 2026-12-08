@@ -199,6 +199,7 @@ def main():
             if args.browser:
                 subprocess.run(['node', 'scripts/check-page-reading.mjs'], cwd=ROOT, check=True)
                 subprocess.run(['node', 'scripts/check-persistence.mjs'], cwd=ROOT, check=True)
+                subprocess.run(['node', 'scripts/check-panel-ui.mjs'], cwd=ROOT, check=True)
             write_json(ROOT / PREPARED, {'version': version, 'files': source_files(ROOT), 'browserMockChecked': args.browser, 'checkedAt': datetime.now(timezone.utc).isoformat()})
         print('Validated extension v' + version)
 

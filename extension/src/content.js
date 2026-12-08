@@ -74,6 +74,7 @@
     '  transition: opacity .18s ease, transform .18s cubic-bezier(.2,.9,.3,1.2); }',
     '.panel.open { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }',
     '.panel iframe { width: 100%; height: 100%; border: 0; display: block; background: #fff; }',
+    '.wrap:has(+ .panel.open) .fab { visibility: hidden; pointer-events: none; }',
     '@media (max-width: 560px) { .panel { right: 8px; left: 8px; width: auto; height: calc(100vh - 96px); } .wrap { right: 12px; } }',
   ].join('\n')
 

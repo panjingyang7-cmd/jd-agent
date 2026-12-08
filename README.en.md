@@ -18,6 +18,7 @@ Maintained by [panjingyang7-cmd](https://github.com/panjingyang7-cmd). The initi
 - Paste a JD, transcribe a screenshot with a vision model, or read the current job page.
 - Read a visible job-detail scope, choose explicitly when multiple regions are ambiguous, and review duties, requirements and omitted-content notices. Long inputs preserve core sections before company background. [Scope and limits](docs/PAGE_READING.md).
 - Generate one to three drafts from different angles.
+- Separate input and draft workspaces, a persistent generate action, optional section review without nested section scrolling, and numbered draft cards with evidence kept below the results.
 - Check resume evidence, template phrases, length and other writing constraints. Review all AI output before use.
 - Copy or insert a draft into the chat input; you send it yourself.
 - Keep completed drafts across navigation, refresh and browser restarts using extension-local storage; clear them from the panel or settings.

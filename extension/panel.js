@@ -1,0 +1,1199 @@
+/** 面板逻辑：简历、JD（文字 / 截图 / 页面读取）、生成、自检展示、复制与填入。 */
+
+import {
+  PRESETS,
+  clearAll,
+  clearResume,
+  loadLastJd,
+  loadResume,
+  loadSettings,
+  saveLastJd,
+  saveResume,
+  saveSettings,
+} from './src/core/store.js'
+import { fileKind, guessName, parseResumeFile } from './src/core/resume.js'
+import { generateVariants } from './src/core/generate.js'
+import { listModels, originPattern, testConnection, testVision, transcribeImage } from './src/core/llm.js'
+import { ANGLES, TRANSCRIBE_PROMPT } from './src/core/prompt.js'
+import { clearSavedView, loadSavedView, saveView } from './src/core/viewStore.js'
+
+const $ = (id) => document.getElementById(id)
+const esc = (value) =>
+  String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]))
+const hanziCount = (text) => (String(text || '').match(/[\u4e00-\u9fff]/g) || []).length
+
+const state = {
+  settings: null,
+  resume: null,
+  jd: '',
+  page: { title: '', company: '', isChat: false },
+  style: '亲和真诚',
+  variants: 3,
+  results: [],
+  busy: false,
+  abort: null,
+  resumeEditing: false,
+  shotDataUrl: '',
+  lastSavedJd: '',
+  jdAtGeneration: '',
+  anchors: null,
+  restoredScope: '',
+  restoredAt: 0,
+}
+
+let toastTimer = 0
+let saveJdTimer = 0
+
+init()
+
+async function init() {
+  state.settings = await loadSettings()
+  state.resume = await loadResume()
+  state.jd = await loadLastJd()
+
+  // 切页面 / 刷新后恢复上次的 JD 和生成记录。
+  try {
+    const restored = await loadSavedView()
+    if (restored && restored.view) {
+      const view = restored.view
+      if (typeof view.jd === 'string' && view.jd.trim().length > 0) state.jd = view.jd
+      if (view.page && typeof view.page === 'object') state.page = { ...state.page, ...view.page }
+      if (Array.isArray(view.results)) state.results = view.results
+      if (view.anchors && Array.isArray(view.anchors.keywords)) state.anchors = view.anchors
+      state.jdAtGeneration = typeof view.jdAtGeneration === 'string' ? view.jdAtGeneration : ''
+      state.restoredScope = restored.scope
+      state.restoredAt = Number(view.savedAt) || 0
+    }
+  } catch (error) {
+    /* 恢复失败不影响正常使用 */
+  }
+
+  state.lastSavedJd = state.jd
+  state.style = state.settings.style || '亲和真诚'
+  state.variants = Number(state.settings.variants) || 3
+
+  renderResume()
+  renderJd()
+  renderSegments()
+  renderSettings()
+  updateSetupBanner()
+  bind()
+
+  if (state.results.length > 0) {
+    renderResults()
+    const ago = formatAgo(state.restoredAt)
+    setStatus(`已恢复上次生成的 ${state.results.length} 个版本${ago ? ` · ${ago}` : ''}`)
+    window.setTimeout(() => {
+      $('results').scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    }, 180)
+  }
+}
+
+function formatAgo(timestamp) {
+  const time = Number(timestamp)
+  if (!time) return ''
+  const diff = Date.now() - time
+  if (diff < 60 * 1000) return '刚刚'
+  if (diff < 60 * 60 * 1000) return `${Math.round(diff / (60 * 1000))} 分钟前`
+  if (diff < 24 * 60 * 60 * 1000) return `${Math.round(diff / (60 * 60 * 1000))} 小时前`
+  return `${Math.round(diff / (24 * 60 * 60 * 1000))} 天前`
+}
+
+/* ---------------- 基础 UI ---------------- */
+
+function toast(message, kind = '') {
+  const el = $('toast')
+  el.textContent = message
+  el.className = `toast show ${kind}`.trim()
+  window.clearTimeout(toastTimer)
+  toastTimer = window.setTimeout(() => {
+    el.className = 'toast hidden'
+  }, 3600)
+}
+
+function setStatus(text, kind = '') {
+  const el = $('status')
+  if (!text) {
+    el.className = 'status hidden'
+    el.textContent = ''
+    return
+  }
+  el.className = `status ${kind}`.trim()
+  el.innerHTML = ''
+  const span = document.createElement('span')
+  span.textContent = text
+  el.appendChild(span)
+}
+
+function setBusy(busy) {
+  state.busy = busy
+  const button = $('btnGenerate')
+  button.disabled = false
+  button.classList.toggle('busy', busy)
+  $('btnGenerateText').textContent = busy ? '取消生成' : '生成打招呼'
+}
+
+function updateSetupBanner() {
+  const local = isLocalBase(state.settings.baseURL)
+  const missing = !state.settings.baseURL || !state.settings.model || (!state.settings.apiKey && !local)
+  $('setupBanner').classList.toggle('hidden', !missing)
+}
+
+/** 本机接口（Ollama / LM Studio 等）通常不需要 Key。 */
+function isLocalBase(baseURL) {
+  try {
+    const url = new URL(baseURL)
+    return ['localhost', '127.0.0.1', '0.0.0.0', '[::1]', '::1'].includes(url.hostname)
+  } catch (error) {
+    return false
+  }
+}
+
+function currentSettingsFromForm() {
+  return {
+    baseURL: $('setBase').value.trim(),
+    apiKey: $('setKey').value.trim(),
+    model: $('setModel').value.trim(),
+    visionModel: $('setVision').value.trim(),
+    name: $('setName').value.trim(),
+    style: state.style,
+    variants: state.variants,
+    fastMode: $('setFast') ? $('setFast').checked : true,
+    jdAnchors: $('setAnchors') ? $('setAnchors').checked : true,
+  }
+}
+
+/* ---------------- 简历 ---------------- */
+
+function renderResume() {
+  const card = $('resumeCard')
+  if (state.resumeEditing) {
+    const text = state.resume ? state.resume.text : ''
+    card.innerHTML = `
+      <div class="card-head"><span class="card-title">我的简历</span><span class="muted">编辑后保存</span></div>
+      <textarea class="resume-textarea" id="resumeInput" placeholder="把简历内容粘贴到这里……">${esc(text)}</textarea>
+      <div class="resume-edit-actions">
+        <button class="mini" type="button" data-action="cancel-resume">取消</button>
+        <button class="mini primary-mini" type="button" data-action="save-resume">保存简历</button>
+      </div>`
+    return
+  }
+
+  if (!state.resume) {
+    card.innerHTML = `
+      <div class="card-head"><span class="card-title">我的简历</span><span class="warn-tag">必填</span></div>
+      <div class="dropzone" id="resumeDrop">
+        <div class="dz-icon">↑</div>
+        <div class="dz-title">上传你的简历</div>
+        <div class="dz-sub">PDF / Word / TXT，最大 12MB</div>
+        <div class="dz-actions">
+          <button class="mini" type="button" data-action="pick-resume">选择文件</button>
+          <button class="link" type="button" data-action="edit-resume">直接粘贴文本</button>
+        </div>
+      </div>
+      <p class="tip">简历只保存在本机浏览器，仅用于生成打招呼。</p>`
+    bindResumeDrop()
+    return
+  }
+
+  const kind = (fileKind(state.resume.fileName) || 'txt').toUpperCase()
+  const name = state.settings.name || guessName(state.resume.text) || '我的简历'
+  const meta = `${state.resume.fileName || '粘贴的文本'} · ${state.resume.text.length.toLocaleString('zh-CN')} 字`
+  card.innerHTML = `
+    <div class="card-head"><span class="card-title">我的简历</span><span class="ok-tag">已就绪</span></div>
+    <div class="resume-summary">
+      <div class="file-badge">${esc(kind === 'TEXT' || kind === 'MARKDOWN' ? 'TXT' : kind)}</div>
+      <div class="resume-info"><strong>${esc(name)}</strong><span>${esc(meta)}</span></div>
+      <button class="mini" type="button" data-action="pick-resume">更换</button>
+    </div>
+    <p class="tip"><button class="link" type="button" data-action="edit-resume">查看 / 编辑简历文本</button></p>`
+}
+
+function bindResumeDrop() {
+  const zone = $('resumeDrop')
+  if (!zone) return
+  zone.addEventListener('dragover', (event) => {
+    event.preventDefault()
+    zone.classList.add('over')
+  })
+  zone.addEventListener('dragleave', () => zone.classList.remove('over'))
+  zone.addEventListener('drop', async (event) => {
+    event.preventDefault()
+    zone.classList.remove('over')
+    const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0]
+    if (file) await importResumeFile(file)
+  })
+}
+
+async function importResumeFile(file) {
+  const kind = fileKind(file.name)
+  if (!kind) {
+    toast('只支持 PDF / DOCX / TXT / Markdown 简历', 'error')
+    return
+  }
+  toast(kind === 'pdf' ? '正在解析 PDF…' : '正在读取简历…')
+  try {
+    const parsed = await parseResumeFile(file)
+    if (parsed.text.length < 40) throw new Error('简历内容太短，请确认文件是否正确')
+    state.resume = await saveResume({ text: parsed.text, fileName: parsed.fileName })
+    state.resumeEditing = false
+    state.anchors = null
+    persistView()
+    if (!state.settings.name) {
+      const name = guessName(parsed.text)
+      if (name) {
+        state.settings.name = name
+        state.settings = await saveSettings(state.settings)
+        const nameInput = $('setName')
+        if (nameInput) nameInput.value = name
+      }
+    }
+    renderResume()
+    renderSettings()
+    updateSetupBanner()
+    toast(`已载入简历（${state.resume.text.length.toLocaleString('zh-CN')} 字）`)
+  } catch (error) {
+    toast(error && error.message ? error.message : '简历解析失败', 'error')
+  }
+}
+
+async function saveResumeText() {
+  const input = $('resumeInput')
+  if (!input) return
+  const text = input.value.trim()
+  if (text.length < 40) {
+    toast('简历内容太短了，至少粘贴完整的一段经历', 'error')
+    return
+  }
+  const fileName = state.resume ? state.resume.fileName : ''
+  state.resume = await saveResume({ text, fileName })
+  state.resumeEditing = false
+  state.anchors = null
+  persistView()
+  if (!state.settings.name) {
+    const name = guessName(text)
+    if (name) {
+      state.settings.name = name
+      state.settings = await saveSettings(state.settings)
+      const nameInput = $('setName')
+      if (nameInput) nameInput.value = name
+    }
+  }
+  renderResume()
+  renderSettings()
+  toast('简历已保存')
+}
+
+/* ---------------- JD ---------------- */
+
+function renderJd() {
+  const input = $('jdInput')
+  input.value = state.jd
+  updateJdCount()
+}
+
+function updateJdCount() {
+  const count = state.jd.length
+  $('jdCount').textContent = count === 0 ? '0 字' : `${count.toLocaleString('zh-CN')} 字 · ${hanziCount(state.jd)} 汉字`
+}
+
+function setJd(text, options = {}) {
+  state.jd = String(text ?? '')
+  const input = $('jdInput')
+  input.value = state.jd
+  updateJdCount()
+  if (options.save !== false) scheduleSaveJd()
+}
+
+function scheduleSaveJd() {
+  window.clearTimeout(saveJdTimer)
+  saveJdTimer = window.setTimeout(() => {
+    if (state.jd !== state.lastSavedJd) {
+      state.lastSavedJd = state.jd
+      saveLastJd(state.jd).catch(() => {})
+    }
+    persistView()
+  }, 600)
+}
+
+function viewSnapshot() {
+  return {
+    jd: state.jd,
+    jdAtGeneration: state.jdAtGeneration,
+    anchors: state.anchors,
+    page: state.page,
+    results: state.results,
+    savedAt: Date.now(),
+  }
+}
+
+function persistView() {
+  try {
+    saveView(viewSnapshot()).catch(() => {})
+  } catch (error) {
+    /* 存档失败不影响生成 */
+  }
+}
+
+async function readPage() {
+  const button = $('btnReadPage')
+  const old = button.textContent
+  button.disabled = true
+  button.textContent = '读取中…'
+  try {
+    const result = await requestHost('extract-page', {}, 5000)
+    state.page = result.page || {}
+    if (result.ok) {
+      setJd(result.page.jd)
+      toast('已读取当前页面的 JD，核对后再生成')
+    } else {
+      toast('当前页面没有找到 JD，请手动粘贴或上传截图', 'error')
+    }
+  } catch (error) {
+    toast(error && error.message ? error.message : '读取失败', 'error')
+  } finally {
+    button.disabled = false
+    button.textContent = old
+  }
+}
+
+/* ---------------- 截图识别 ---------------- */
+
+async function shrinkImage(file) {
+  let source
+  try {
+    source = await createImageBitmap(file)
+  } catch (error) {
+    source = await new Promise((resolve, reject) => {
+      const img = new Image()
+      const url = URL.createObjectURL(file)
+      img.onload = () => {
+        URL.revokeObjectURL(url)
+        resolve(img)
+      }
+      img.onerror = () => {
+        URL.revokeObjectURL(url)
+        reject(new Error('图片无法读取'))
+      }
+      img.src = url
+    })
+  }
+  const width = source.width || source.naturalWidth
+  const height = source.height || source.naturalHeight
+  const max = 1800
+  const scale = Math.min(1, max / Math.max(width, height))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(width * scale))
+  canvas.height = Math.max(1, Math.round(height * scale))
+  const context = canvas.getContext('2d')
+  context.fillStyle = '#ffffff'
+  context.fillRect(0, 0, canvas.width, canvas.height)
+  context.drawImage(source, 0, 0, canvas.width, canvas.height)
+  if (source.close) source.close()
+  return canvas.toDataURL('image/jpeg', 0.88)
+}
+
+async function handleScreenshot(file) {
+  if (!file) return
+  if (!/^image\//.test(file.type || '')) {
+    toast('请选择 PNG / JPEG / WebP 截图', 'error')
+    return
+  }
+  if (file.size > 12 * 1024 * 1024) {
+    toast('截图超过 12MB，请先压缩或裁剪', 'error')
+    return
+  }
+  if (state.busy) {
+    toast('正在生成，稍后再识别截图')
+    return
+  }
+
+  const settings = state.settings
+  if (!settings.baseURL || (!settings.apiKey && !isLocalBase(settings.baseURL))) {
+    toast('先配置模型接口，才能识别截图', 'error')
+    openSettings()
+    return
+  }
+
+  let dataUrl
+  try {
+    dataUrl = await shrinkImage(file)
+  } catch (error) {
+    toast('图片无法读取，换一张试试', 'error')
+    return
+  }
+
+  state.shotDataUrl = dataUrl
+  $('shotImg').src = dataUrl
+  $('shotPreview').classList.remove('hidden')
+  $('shotMask').classList.remove('hidden')
+  $('shotMaskText').textContent = settings.visionModel ? '识别中…' : '识别中（当前用文本模型，可能不支持图片）'
+
+  const model = settings.visionModel || settings.model
+  try {
+    const raw = await transcribeImage({
+      baseURL: settings.baseURL,
+      apiKey: settings.apiKey,
+      model,
+      dataUrl,
+      prompt: TRANSCRIBE_PROMPT,
+      enableThinking: settings.fastMode === false ? undefined : false,
+    })
+    const text = String(raw || '').trim()
+    if (!text) throw new Error('图里没有识别到招聘内容，换一张更清晰的截图')
+    setJd(text.length > 20000 ? text.slice(0, 20000) : text)
+    $('shotMask').classList.add('hidden')
+    toast(`截图已识别（${text.length.toLocaleString('zh-CN')} 字），核对后点生成`)
+  } catch (error) {
+    $('shotMask').classList.add('hidden')
+    const message = error && error.message ? error.message : '识别失败'
+    const model = settings.visionModel || settings.model
+    if (error && error.status === 404) {
+      toast(
+        `视觉模型「${model}」在该接口下不存在或没有开通（404）。到服务商控制台复制准确的模型 ID 填到「视觉模型」，或点设置里的「拉取模型」挑选；也可以先用「读取页面 / 粘贴文字」。`,
+        'error',
+      )
+    } else if (!settings.visionModel) {
+      toast(`${message}。可在设置里填写一个支持图片的「视觉模型」，或点「拉取模型」查看可用 ID。`, 'error')
+    } else {
+      toast(message, 'error')
+    }
+  }
+}
+
+/* ---------------- 设置 ---------------- */
+
+function renderSettings() {
+  $('setBase').value = state.settings.baseURL || ''
+  $('setKey').value = state.settings.apiKey || ''
+  $('setModel').value = state.settings.model || ''
+  $('setVision').value = state.settings.visionModel || ''
+  $('setName').value = state.settings.name || ''
+  $('setFast').checked = state.settings.fastMode !== false
+  $('setAnchors').checked = state.settings.jdAnchors !== false
+
+  const row = $('presetRow')
+  row.innerHTML = ''
+  for (const preset of PRESETS) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'preset-chip'
+    button.textContent = preset.label
+    button.title = preset.note
+    button.addEventListener('click', () => {
+      $('setBase').value = preset.baseURL
+      $('setModel').value = preset.model
+      $('setVision').value = preset.visionModel || ''
+      toast(`已填入 ${preset.label}，再填上你的 API Key`)
+    })
+    row.appendChild(button)
+  }
+
+  const resumeInfo = state.resume
+    ? `${(state.settings.name || guessName(state.resume.text) || '简历')} · ${state.resume.text.length.toLocaleString('zh-CN')} 字`
+    : '未上传简历'
+  $('dataResume').textContent = resumeInfo
+}
+
+function openSettings() {
+  $('viewMain').classList.add('hidden')
+  $('viewSettings').classList.remove('hidden')
+  $('viewSettings').scrollTop = 0
+  renderSettings()
+}
+
+function closeSettings() {
+  $('viewSettings').classList.add('hidden')
+  $('viewMain').classList.remove('hidden')
+}
+
+async function requestOriginPermission(baseURL) {
+  if (typeof chrome === 'undefined' || !chrome.permissions || !chrome.permissions.request) return true
+  const origin = originPattern(baseURL)
+  if (!origin) return true
+  try {
+    // 直接 request：已授权时会立即返回 true；首次会弹出一次授权气泡。
+    // 不要先 await contains，否则会丢掉点击手势，request 会报 "must be called during a user gesture"。
+    return await chrome.permissions.request({ origins: [origin] })
+  } catch (error) {
+    // 手势已丢失（例如自动重试）时放行，让 fetch 自己报 CORS/权限错误。
+    return true
+  }
+}
+
+async function saveSettingsFromForm() {
+  const next = currentSettingsFromForm()
+  if ((next.baseURL && !next.apiKey && !isLocalBase(next.baseURL)) || (!next.baseURL && next.apiKey)) {
+    toast('API 地址和 Key 需要一起填写（本地接口可只填地址）', 'error')
+    return
+  }
+  if (next.baseURL && !next.model) {
+    toast('再填一下文本模型名', 'error')
+    return
+  }
+  if (next.baseURL) await requestOriginPermission(next.baseURL)
+  state.settings = await saveSettings(next)
+  state.style = state.settings.style
+  state.variants = state.settings.variants
+  renderSegments()
+  updateSetupBanner()
+  renderSettings()
+  closeSettings()
+  toast('设置已保存')
+}
+
+async function runTest() {
+  const next = currentSettingsFromForm()
+  if (!next.baseURL || !next.model || (!next.apiKey && !isLocalBase(next.baseURL))) {
+    toast('先把 API 地址、模型名填完整（非本地接口还要填 Key）', 'error')
+    return
+  }
+  const button = $('btnTest')
+  const old = button.textContent
+  button.disabled = true
+  button.textContent = '测试中…'
+  try {
+    await requestOriginPermission(next.baseURL)
+    const reply = await testConnection({
+      ...next,
+      enableThinking: next.fastMode === false ? undefined : false,
+    })
+    toast(`文本模型连接成功：${reply.slice(0, 30)}`)
+  } catch (error) {
+    toast(error && error.message ? error.message : '连接失败', 'error')
+  } finally {
+    button.disabled = false
+    button.textContent = old
+  }
+}
+
+/** 画一张测试图，专门用来验证视觉模型收不收图片。 */
+function makeTestImageDataUrl() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 180
+  canvas.height = 110
+  const context = canvas.getContext('2d')
+  context.fillStyle = '#ffffff'
+  context.fillRect(0, 0, canvas.width, canvas.height)
+  context.fillStyle = '#111111'
+  context.font = 'bold 34px sans-serif'
+  context.textAlign = 'center'
+  context.textBaseline = 'middle'
+  context.fillText('TEST 123', canvas.width / 2, canvas.height / 2)
+  return canvas.toDataURL('image/png')
+}
+
+async function runVisionTest() {
+  const next = currentSettingsFromForm()
+  const model = next.visionModel || next.model
+  if (!next.baseURL || !model || (!next.apiKey && !isLocalBase(next.baseURL))) {
+    toast('先填好 API 地址、Key 和视觉模型', 'error')
+    return
+  }
+  if (!next.visionModel) {
+    toast('还没有填「视觉模型」，现在用文本模型试——多数文本模型不支持图片', 'error')
+  }
+  const button = $('btnTestVision')
+  const old = button.textContent
+  button.disabled = true
+  button.textContent = '测试中…'
+  try {
+    await requestOriginPermission(next.baseURL)
+    const reply = await testVision({
+      baseURL: next.baseURL,
+      apiKey: next.apiKey,
+      model,
+      dataUrl: makeTestImageDataUrl(),
+      enableThinking: next.fastMode === false ? undefined : false,
+    })
+    toast(`视觉模型可用（${model}）：${reply.slice(0, 20)}`)
+  } catch (error) {
+    const message = error && error.message ? error.message : '视觉模型测试失败'
+    if (error && error.status === 404) {
+      toast(`视觉模型「${model}」在该接口下不存在或未开通（404）。点「拉取模型」换一个实际可用的视觉模型 ID。`, 'error')
+    } else {
+      toast(message, 'error')
+    }
+  } finally {
+    button.disabled = false
+    button.textContent = old
+  }
+}
+
+async function loadModelList() {
+  const next = currentSettingsFromForm()
+  if (!next.baseURL) {
+    toast('先填 API 地址，再拉取模型列表', 'error')
+    return
+  }
+  if (!next.apiKey && !isLocalBase(next.baseURL)) {
+    toast('拉取模型列表需要先填 API Key', 'error')
+    return
+  }
+  const button = $('btnListModels')
+  const old = button.textContent
+  button.disabled = true
+  button.textContent = '拉取中…'
+  try {
+    await requestOriginPermission(next.baseURL)
+    const models = await listModels({ baseURL: next.baseURL, apiKey: next.apiKey })
+    if (models.length === 0) {
+      toast('接口没有返回任何模型，直接手动填模型名即可', 'error')
+      return
+    }
+    const datalist = $('modelOptions')
+    datalist.innerHTML = ''
+    for (const id of models) {
+      const option = document.createElement('option')
+      option.value = id
+      datalist.appendChild(option)
+    }
+    const visionLike = models.filter((id) => /vl|vision|4v|omni/i.test(id))
+    const hint = visionLike.length
+      ? `，视觉类 ${visionLike.length} 个（如 ${visionLike.slice(0, 2).join(' / ')}）`
+      : ''
+    toast(`已获取 ${models.length} 个模型${hint}；点模型输入框下拉选择`)
+    $('setVision').focus()
+  } catch (error) {
+    toast(error && error.message ? error.message : '拉取模型列表失败', 'error')
+  } finally {
+    button.disabled = false
+    button.textContent = old
+  }
+}
+
+/* ---------------- 生成 ---------------- */
+
+function renderSegments() {
+  document.querySelectorAll('#styleGroup button').forEach((button) => {
+    button.classList.toggle('active', button.dataset.style === state.style)
+  })
+  document.querySelectorAll('#variantGroup button').forEach((button) => {
+    button.classList.toggle('active', Number(button.dataset.count) === state.variants)
+  })
+}
+
+function angleLabels(count) {
+  return count === 1 ? ['综合'] : ANGLES.slice(0, count).map((angle) => angle.id)
+}
+
+function renderSkeletons() {
+  const results = $('results')
+  results.innerHTML = ''
+  for (const label of angleLabels(state.variants)) {
+    const card = document.createElement('article')
+    card.className = 'result skeleton'
+    card.dataset.angle = label
+    card.innerHTML = `
+      <div class="result-head"><span class="pill">${esc(label)}</span><span class="badge" data-role="state">生成中…</span></div>
+      <div class="greeting">
+        <div class="sk-line"></div><div class="sk-line"></div><div class="sk-line short"></div>
+      </div>`
+    results.appendChild(card)
+  }
+}
+
+function updateSkeleton(angle, text, kind = '') {
+  document.querySelectorAll('.result.skeleton').forEach((card) => {
+    if (card.dataset.angle !== angle) return
+    const badge = card.querySelector('[data-role="state"]')
+    if (badge) {
+      badge.textContent = text
+      badge.className = `badge ${kind}`.trim()
+    }
+  })
+}
+
+async function ensurePermissionForGeneration() {
+  if (!state.settings.baseURL) return true
+  return requestOriginPermission(state.settings.baseURL)
+}
+
+async function onGenerate() {
+  if (state.busy) {
+    if (state.abort) state.abort.abort()
+    setStatus('正在取消…')
+    return
+  }
+
+  if (!state.settings.baseURL || !state.settings.model || (!state.settings.apiKey && !isLocalBase(state.settings.baseURL))) {
+    toast('先配置模型 API，再生成打招呼', 'error')
+    openSettings()
+    return
+  }
+  if (!state.resume) {
+    toast('请先上传或粘贴自己的简历', 'error')
+    $('resumeCard').scrollIntoView({ block: 'nearest' })
+    return
+  }
+  if (!state.jd.trim()) {
+    toast('请先粘贴 JD，或上传 JD 截图', 'error')
+    $('jdInput').focus()
+    return
+  }
+
+  const granted = await ensurePermissionForGeneration()
+  if (!granted) {
+    toast('需要授权访问模型接口域名，才能生成', 'error')
+    return
+  }
+
+  setBusy(true)
+  const previousResults = state.results
+  const previousAnchors = state.anchors
+  const jdUsed = state.jd
+  const cachedAnchors = state.anchors && state.jdAtGeneration && state.jd.trim() === state.jdAtGeneration.trim()
+    ? state.anchors
+    : null
+  state.results = []
+  state.anchors = null
+  state.abort = new AbortController()
+  renderSkeletons()
+  $('results').scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  setStatus(
+    state.settings.jdAnchors === false
+      ? '正在生成，通常需要十几秒…'
+      : cachedAnchors
+        ? '正在生成（复用上次提炼的 JD 关键词）…'
+        : '正在从 JD 中提炼关键词并生成…',
+  )
+  const startedAt = Date.now()
+
+  try {
+    const { variants } = await generateVariants({
+      jd: state.jd,
+      style: state.style,
+      count: state.variants,
+      settings: state.settings,
+      resumeText: state.resume.text,
+      page: state.page,
+      signal: state.abort.signal,
+      anchors: cachedAnchors,
+      onEvent: (event) => {
+        if (event.type === 'anchors-start') setStatus('正在从 JD 中提炼关键词…')
+        if (event.type === 'anchors-done') {
+          state.anchors = event.anchors || null
+          const words = event.anchors && Array.isArray(event.anchors.keywords) ? event.anchors.keywords : []
+          const avoided = event.anchors && Array.isArray(event.anchors.unsupported) ? event.anchors.unsupported : []
+          const prefix = event.cached ? '复用已提炼的 JD 关键词' : 'JD 关键词'
+          if (words.length > 0) setStatus(`${prefix}：${words.join(' / ')} · 正在生成…`)
+          else if (avoided.length > 0) setStatus(`JD 与简历重合度较低，已避开 ${avoided.join(' / ')}，正在写可迁移能力…`)
+          else setStatus('正在生成…')
+        }
+        if (event.type === 'variant-start') updateSkeleton(event.angle, '生成中…')
+        if (event.type === 'variant-retry') updateSkeleton(event.angle, '自检未通过，重写中…', 'warn')
+        if (event.type === 'variant-done') {
+          updateSkeleton(event.angle, event.variant.checksPassed ? '已完成' : '待核对', event.variant.checksPassed ? 'ok' : 'warn')
+        }
+      },
+    })
+    state.results = variants
+    state.jdAtGeneration = jdUsed
+    state.restoredScope = ''
+    renderResults()
+    persistView()
+    $('results').scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    const seconds = Math.max(1, Math.round((Date.now() - startedAt) / 1000))
+    const failed = variants.filter((item) => !item.checksPassed).length
+    if (failed > 0) {
+      const failedIssues = [...new Set(variants.filter((item) => !item.checksPassed).flatMap((item) => item.issues || []))].slice(0, 2)
+      setStatus(
+        `已生成 ${variants.length} 个版本（${failed} 个未通过：${failedIssues.join('；') || '请核对'}） · ${seconds} 秒`,
+        'error',
+      )
+    } else {
+      setStatus(`已生成 ${variants.length} 个版本 · ${seconds} 秒`, 'success')
+    }
+  } catch (error) {
+    const message = error && error.message ? error.message : '生成失败'
+    state.results = previousResults
+    state.anchors = previousAnchors
+    if (state.abort && state.abort.signal.aborted) {
+      setStatus(previousResults.length > 0 ? '已取消生成，保留上次结果' : '已取消生成')
+    } else {
+      setStatus(message, 'error')
+    }
+    if (previousResults.length > 0) {
+      renderResults()
+    } else {
+      renderEmptyState()
+    }
+    persistView()
+  } finally {
+    state.abort = null
+    setBusy(false)
+  }
+}
+
+function renderEmptyState() {
+  $('results').innerHTML = `
+    <div class="empty" id="emptyState">
+      <svg viewBox="0 0 96 72" fill="none" aria-hidden="true">
+        <rect x="14" y="10" width="52" height="46" rx="7" fill="#e8f8f8" stroke="#bfe9e9" />
+        <path d="M25 24h30M25 32h30M25 40h18" stroke="#7ccfcf" stroke-width="3" stroke-linecap="round" />
+        <rect x="46" y="30" width="36" height="32" rx="8" fill="#ffffff" stroke="#cfe9e9" />
+        <path d="M55 42h18M55 50h12" stroke="#9adcdc" stroke-width="3" stroke-linecap="round" />
+        <circle cx="74" cy="56" r="9" fill="#00a6a7" />
+        <path d="m70.5 56 2.4 2.4 4.4-4.8" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <p>上传简历、贴入 JD<br />生成一条能直接发出去的开场白</p>
+    </div>`
+}
+
+function resultNotice() {
+  if (!state.results.length) return ''
+  if (state.restoredScope === 'global') {
+    return '已恢复上次生成的记录（可能对应之前浏览的职位）；重新生成会替换。'
+  }
+  if (state.jdAtGeneration && state.jd.trim() !== state.jdAtGeneration.trim()) {
+    return '这些结果对应修改前的 JD；重新生成会替换。'
+  }
+  return ''
+}
+
+function renderResults() {
+  const results = $('results')
+  results.innerHTML = ''
+  if (!state.results.length) {
+    renderEmptyState()
+    return
+  }
+
+  const notice = resultNotice()
+  if (notice) {
+    const banner = document.createElement('div')
+    banner.className = 'restore-banner'
+    banner.textContent = notice
+    results.appendChild(banner)
+  }
+
+  const anchorWords = state.anchors && Array.isArray(state.anchors.keywords) ? state.anchors.keywords : []
+  const avoidedWords = state.anchors && Array.isArray(state.anchors.unsupported) ? state.anchors.unsupported : []
+  if (anchorWords.length > 0 || avoidedWords.length > 0) {
+    const line = document.createElement('div')
+    line.className = 'anchor-line'
+    const parts = []
+    parts.push(anchorWords.length > 0
+      ? `本版依据的 JD 关键词：${anchorWords.join(' / ')}`
+      : '这份 JD 与简历没有直接重合的技术，本版只写可迁移能力')
+    if (avoidedWords.length > 0) parts.push(`已避开简历未覆盖：${avoidedWords.join(' / ')}`)
+    line.textContent = parts.join('；')
+    results.appendChild(line)
+  }
+
+  state.results.forEach((variant, index) => {
+    const card = document.createElement('article')
+    card.className = 'result'
+    card.dataset.index = String(index)
+
+    const head = document.createElement('div')
+    head.className = 'result-head'
+    head.innerHTML = `
+      <span class="pill">${esc(variant.angle)}</span>
+      <span class="badge ${variant.checksPassed ? 'ok' : 'warn'}">${variant.checksPassed ? '自检通过' : '未通过自检'}</span>
+      <button class="mini" type="button" data-action="copy" data-index="${index}">复制</button>`
+
+    const greeting = document.createElement('p')
+    greeting.className = 'greeting'
+    greeting.textContent = variant.greeting
+
+    const foot = document.createElement('div')
+    foot.className = 'result-foot'
+    const count = document.createElement('span')
+    count.className = 'muted'
+    count.textContent = `${variant.greeting.length} 字 · ${hanziCount(variant.greeting)} 汉字`
+    const actions = document.createElement('div')
+    actions.className = 'foot-actions'
+    actions.innerHTML = `<button class="mini ghost" type="button" data-action="fill" data-index="${index}">填入聊天框</button>`
+    foot.appendChild(count)
+    foot.appendChild(actions)
+
+    card.appendChild(head)
+    card.appendChild(greeting)
+    card.appendChild(foot)
+
+    if (!variant.checksPassed && Array.isArray(variant.issues) && variant.issues.length) {
+      const issues = document.createElement('div')
+      issues.className = 'issues'
+      issues.innerHTML = `<strong>建议手动调整：</strong><ul>${variant.issues.map((issue) => `<li>${esc(issue)}</li>`).join('')}</ul>`
+      card.appendChild(issues)
+    }
+
+    results.appendChild(card)
+  })
+}
+
+/* ---------------- 复制 / 填入 ---------------- */
+
+async function copyText(text) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text)
+      return true
+    }
+  } catch (error) {
+    /* 退回 execCommand */
+  }
+  const area = document.createElement('textarea')
+  area.value = text
+  area.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;'
+  document.body.appendChild(area)
+  area.focus()
+  area.select()
+  let ok = false
+  try {
+    ok = document.execCommand('copy')
+  } catch (error) {
+    ok = false
+  }
+  area.remove()
+  return ok
+}
+
+function requestHost(type, payload, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    if (window.parent === window) {
+      reject(new Error('请从 BOSS 直聘页面打开这个面板'))
+      return
+    }
+    const requestId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+    let timer = 0
+    const onMessage = (event) => {
+      const data = event.data
+      if (!data || data.source !== 'jd-agent-host' || data.requestId !== requestId) return
+      window.clearTimeout(timer)
+      window.removeEventListener('message', onMessage)
+      resolve(data)
+    }
+    window.addEventListener('message', onMessage)
+    timer = window.setTimeout(() => {
+      window.removeEventListener('message', onMessage)
+      reject(new Error('页面没有响应，请刷新后重试'))
+    }, timeoutMs || 5000)
+    window.parent.postMessage({ source: 'jd-agent-panel', type, requestId, ...payload }, '*')
+  })
+}
+
+async function fillChat(text, button) {
+  button.disabled = true
+  const old = button.textContent
+  button.textContent = '填入中…'
+  try {
+    const result = await requestHost('fill-chat', { text }, 4000)
+    if (result.ok) toast('已填入聊天输入框，检查后发送')
+    else toast(result.error || '没有找到聊天输入框，请复制后手动粘贴', 'error')
+  } catch (error) {
+    toast(`${error.message || '填入失败'}，可先复制再粘贴`, 'error')
+  } finally {
+    button.disabled = false
+    button.textContent = old
+  }
+}
+
+function closePanel() {
+  if (window.parent !== window) {
+    window.parent.postMessage({ source: 'jd-agent-panel', type: 'close' }, '*')
+  } else {
+    window.close()
+  }
+}
+
+/* ---------------- 事件 ---------------- */
+
+function bind() {
+  $('btnClose').addEventListener('click', closePanel)
+  $('btnSettings').addEventListener('click', openSettings)
+  $('btnBack').addEventListener('click', closeSettings)
+  $('setupBanner').addEventListener('click', openSettings)
+
+  $('fileResume').addEventListener('change', async (event) => {
+    const file = event.target.files && event.target.files[0]
+    event.target.value = ''
+    if (file) await importResumeFile(file)
+  })
+
+  $('fileShot').addEventListener('change', async (event) => {
+    const file = event.target.files && event.target.files[0]
+    event.target.value = ''
+    if (file) await handleScreenshot(file)
+  })
+
+  $('btnShot').addEventListener('click', () => $('fileShot').click())
+  $('btnReadPage').addEventListener('click', readPage)
+  $('btnClearJd').addEventListener('click', () => {
+    setJd('')
+    state.results = []
+    state.jdAtGeneration = ''
+    state.restoredScope = ''
+    state.anchors = null
+    state.shotDataUrl = ''
+    $('shotPreview').classList.add('hidden')
+    $('shotImg').removeAttribute('src')
+    renderEmptyState()
+    clearSavedView().catch(() => {})
+    $('jdInput').focus()
+  })
+  $('btnShotClear').addEventListener('click', () => {
+    state.shotDataUrl = ''
+    $('shotPreview').classList.add('hidden')
+    $('shotImg').removeAttribute('src')
+  })
+
+  $('resumeCard').addEventListener('click', async (event) => {
+    const target = event.target.closest('[data-action]')
+    if (!target) return
+    const action = target.dataset.action
+    if (action === 'pick-resume') $('fileResume').click()
+    else if (action === 'edit-resume') {
+      state.resumeEditing = true
+      renderResume()
+      const input = $('resumeInput')
+      if (input) input.focus()
+    } else if (action === 'cancel-resume') {
+      state.resumeEditing = false
+      renderResume()
+    } else if (action === 'save-resume') {
+      await saveResumeText()
+    }
+  })
+
+  $('jdInput').addEventListener('input', (event) => {
+    state.jd = event.target.value
+    updateJdCount()
+    scheduleSaveJd()
+  })
+
+  $('jdCard').addEventListener('dragover', (event) => {
+    event.preventDefault()
+    $('dropHint').classList.remove('hidden')
+  })
+  $('jdCard').addEventListener('dragleave', (event) => {
+    if (event.target === $('jdCard')) $('dropHint').classList.add('hidden')
+  })
+  $('jdCard').addEventListener('drop', async (event) => {
+    event.preventDefault()
+    $('dropHint').classList.add('hidden')
+    const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0]
+    if (!file) return
+    if (/^image\//.test(file.type || '')) await handleScreenshot(file)
+    else toast('JD 请粘贴文字或上传截图', 'error')
+  })
+
+  document.addEventListener('paste', async (event) => {
+    const items = event.clipboardData && event.clipboardData.items
+    if (!items) return
+    for (const item of items) {
+      if (item.type && item.type.indexOf('image/') === 0) {
+        event.preventDefault()
+        const file = item.getAsFile()
+        if (file) await handleScreenshot(file)
+        return
+      }
+    }
+  })
+
+  $('styleGroup').addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-style]')
+    if (!button) return
+    state.style = button.dataset.style
+    renderSegments()
+    saveSettings({ ...state.settings, style: state.style, variants: state.variants }).then((saved) => {
+      state.settings = saved
+    })
+  })
+
+  $('variantGroup').addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-count]')
+    if (!button) return
+    state.variants = Number(button.dataset.count)
+    renderSegments()
+    saveSettings({ ...state.settings, style: state.style, variants: state.variants }).then((saved) => {
+      state.settings = saved
+    })
+  })
+
+  $('btnGenerate').addEventListener('click', onGenerate)
+
+  $('results').addEventListener('click', async (event) => {
+    const target = event.target.closest('[data-action]')
+    if (!target) return
+    const index = Number(target.dataset.index)
+    const variant = state.results[index]
+    if (!variant) return
+    if (target.dataset.action === 'copy') {
+      const ok = await copyText(variant.greeting)
+      if (!ok) {
+        toast('复制失败，请手动选中文字复制', 'error')
+        return
+      }
+      const old = target.textContent
+      target.textContent = '已复制'
+      target.classList.add('ghost')
+      window.setTimeout(() => {
+        target.textContent = old
+        target.classList.remove('ghost')
+      }, 1500)
+      toast('已复制，去 BOSS 直聘粘贴发送')
+    } else if (target.dataset.action === 'fill') {
+      await fillChat(variant.greeting, target)
+    }
+  })
+
+  $('btnTest').addEventListener('click', runTest)
+  $('btnTestVision').addEventListener('click', runVisionTest)
+  $('btnListModels').addEventListener('click', loadModelList)
+  $('btnSaveSettings').addEventListener('click', saveSettingsFromForm)
+  $('btnEye').addEventListener('click', () => {
+    const input = $('setKey')
+    const showing = input.type === 'text'
+    input.type = showing ? 'password' : 'text'
+    $('btnEye').textContent = showing ? '显示' : '隐藏'
+  })
+
+  $('btnClearResume').addEventListener('click', async () => {
+    if (!window.confirm('清除已保存的简历？')) return
+    await clearResume()
+    state.resume = null
+    state.resumeEditing = false
+    renderResume()
+    renderSettings()
+    toast('简历已清除')
+  })
+
+  $('btnClearAll').addEventListener('click', async () => {
+    if (!window.confirm('清除简历、API Key 和所有本地数据？')) return
+    await clearAll()
+    await clearSavedView()
+    state.settings = await loadSettings()
+    state.resume = null
+    state.jd = ''
+    state.results = []
+    state.jdAtGeneration = ''
+    state.restoredScope = ''
+    state.anchors = null
+    state.resumeEditing = false
+    setJd('', { save: false })
+    renderResume()
+    renderSettings()
+    renderSegments()
+    renderEmptyState()
+    updateSetupBanner()
+    toast('本地数据已清除')
+  })
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return
+    if (!$('viewSettings').classList.contains('hidden')) {
+      closeSettings()
+    } else {
+      closePanel()
+    }
+  })
+
+  // 防止把文件拖到面板其他位置时浏览器直接打开文件。
+  window.addEventListener('dragover', (event) => event.preventDefault())
+  window.addEventListener('drop', (event) => event.preventDefault())
+}
+
+// 让首次打开时的空状态始终存在。
+if (!$('results').children.length) renderEmptyState()

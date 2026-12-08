@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36">
+  <defs>
+    <linearGradient id="jdPage" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F2F5FF"/>
+      <stop offset="1" stop-color="#E4EAFF"/>
+    </linearGradient>
+    <linearGradient id="jdBubble" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5B78FF"/>
+      <stop offset="1" stop-color="#4058E0"/>
+    </linearGradient>
+  </defs>
+  <path d="M11 5.5h10.2L26 10.3v17.2a2.5 2.5 0 0 1-2.5 2.5h-12.5A2.5 2.5 0 0 1 8.5 27.5V8a2.5 2.5 0 0 1 2.5-2.5z" fill="url(#jdPage)" stroke="#8FA2F0" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M21.2 5.6l4.7 4.6h-3.2a1.5 1.5 0 0 1-1.5-1.5z" fill="#C9D4FF"/>
+  <path d="M12.5 12.6h8M12.5 15.9h8M12.5 19.2h5" stroke="#9AAAF0" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M18.6 19.2h8.9a2.6 2.6 0 0 1 2.6 2.6v4.4a2.6 2.6 0 0 1-2.6 2.6h-8.9a2.6 2.6 0 0 1-2.6-2.6v-4.4a2.6 2.6 0 0 1 2.6-2.6z" fill="url(#jdBubble)"/>
+  <path d="M21.4 29.2l-1.2 3.2 4-3.2z" fill="#4058E0"/>
+  <circle cx="21" cy="23.9" r="1.15" fill="#FFFFFF"/>
+  <circle cx="23.2" cy="23.9" r="1.15" fill="#FFFFFF"/>
+  <circle cx="25.4" cy="23.9" r="1.15" fill="#FFFFFF"/>
+</svg>

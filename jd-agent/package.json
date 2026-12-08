@@ -1,0 +1,32 @@
+{
+  "name": "@local/jd-agent",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Turn a pasted job description plus the candidate's resume into a ready-to-send BOSS Zhipin greeting.",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "resume.example.md",
+    "cordis.patch.yml",
+    "locale",
+    "README.md",
+    "icon.svg"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": []
+    }
+  }
+}

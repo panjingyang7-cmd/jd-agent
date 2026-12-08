@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>JD 打招呼助手</title>
+    <link rel="stylesheet" href="panel.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="header">
+        <div class="brand">
+          <span class="logo">JD</span>
+          <div class="brand-text">
+            <strong>打招呼助手</strong>
+            <span>BOSS 直聘 · 本地运行</span>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button class="icon-btn" id="btnSettings" type="button" title="设置" aria-label="设置">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+              <circle cx="12" cy="12" r="3.1" />
+              <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.9 19.3a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.7 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.7 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.14.5.55.9 1.06 1.03H21a2 2 0 1 1 0 4h-.09A1.7 1.7 0 0 0 19.4 15Z" />
+            </svg>
+          </button>
+          <button class="icon-btn" id="btnClose" type="button" title="收起（Esc）" aria-label="收起">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+              <path d="m6 6 12 12M18 6 6 18" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="main" id="viewMain">
+        <button class="setup-banner hidden" id="setupBanner" type="button">
+          <span class="banner-dot"></span>
+          <span>先配置模型 API，才能生成打招呼</span>
+          <span class="banner-arrow">→</span>
+        </button>
+
+        <section class="card" id="resumeCard"></section>
+
+        <section class="card jd-card" id="jdCard">
+          <div class="card-head">
+            <span class="card-title">招聘 JD</span>
+            <div class="card-actions">
+              <button class="mini" id="btnReadPage" type="button" title="从当前 BOSS 直聘页面读取职位描述">读取页面</button>
+              <button class="mini" id="btnShot" type="button" title="上传或粘贴 JD 截图">截图识别</button>
+              <button class="mini" id="btnClearJd" type="button" title="清空 JD">清空</button>
+            </div>
+          </div>
+          <div class="jd-editor" id="jdEditor">
+            <textarea id="jdInput" placeholder="粘贴 JD 全文，或点右上角「截图识别」上传 / Ctrl+V 粘贴截图"></textarea>
+            <div class="shot-preview hidden" id="shotPreview">
+              <img id="shotImg" alt="JD 截图预览" />
+              <div class="shot-mask hidden" id="shotMask"><span class="spinner"></span><span id="shotMaskText">识别中…</span></div>
+              <button class="shot-clear" id="btnShotClear" type="button" title="移除截图">×</button>
+            </div>
+            <div class="drop-hint hidden" id="dropHint">松开鼠标，识别这张截图</div>
+          </div>
+          <div class="jd-foot">
+            <span class="muted" id="jdCount">0 字</span>
+            <span class="muted">支持 Ctrl+V 粘贴截图</span>
+          </div>
+        </section>
+
+        <div class="options">
+          <div class="field">
+            <label>风格</label>
+            <div class="segmented" id="styleGroup">
+              <button type="button" data-style="亲和真诚" class="active">亲和真诚</button>
+              <button type="button" data-style="专业干练">专业干练</button>
+              <button type="button" data-style="简洁高效">简洁高效</button>
+            </div>
+          </div>
+          <div class="field variants">
+            <label>版本</label>
+            <div class="segmented small" id="variantGroup">
+              <button type="button" data-count="1">1</button>
+              <button type="button" data-count="2">2</button>
+              <button type="button" data-count="3" class="active">3</button>
+            </div>
+          </div>
+        </div>
+
+        <button class="primary" id="btnGenerate" type="button"><span id="btnGenerateText">生成打招呼</span></button>
+        <div class="status hidden" id="status"></div>
+
+        <section class="results" id="results">
+          <div class="empty" id="emptyState">
+            <svg viewBox="0 0 96 72" fill="none" aria-hidden="true">
+              <rect x="14" y="10" width="52" height="46" rx="7" fill="#e8f8f8" stroke="#bfe9e9" />
+              <path d="M25 24h30M25 32h30M25 40h18" stroke="#7ccfcf" stroke-width="3" stroke-linecap="round" />
+              <rect x="46" y="30" width="36" height="32" rx="8" fill="#ffffff" stroke="#cfe9e9" />
+              <path d="M55 42h18M55 50h12" stroke="#9adcdc" stroke-width="3" stroke-linecap="round" />
+              <circle cx="74" cy="56" r="9" fill="#00a6a7" />
+              <path d="m70.5 56 2.4 2.4 4.4-4.8" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <p>上传简历、贴入 JD<br />生成一条能直接发出去的开场白</p>
+          </div>
+        </section>
+      </main>
+
+      <main class="main hidden" id="viewSettings">
+        <div class="settings-head">
+          <button class="link back" id="btnBack" type="button">← 返回</button>
+          <h2>设置</h2>
+        </div>
+
+        <section class="card">
+          <div class="card-head">
+            <span class="card-title">模型接口</span>
+            <div class="card-actions">
+              <button class="mini" id="btnListModels" type="button" title="从接口拉取可用模型 ID">拉取模型</button>
+              <button class="mini" id="btnTestVision" type="button" title="用测试图验证视觉模型">测试视觉</button>
+              <button class="mini" id="btnTest" type="button" title="验证文本模型">测试文本</button>
+            </div>
+          </div>
+          <div class="preset-row" id="presetRow"></div>
+          <label class="lbl" for="setBase">API 地址</label>
+          <input class="input" id="setBase" type="text" spellcheck="false" placeholder="https://api.deepseek.com/v1" />
+          <label class="lbl" for="setKey">API Key</label>
+          <div class="key-row">
+            <input class="input" id="setKey" type="password" spellcheck="false" placeholder="sk-...（本地接口可留空）" />
+            <button class="mini" id="btnEye" type="button">显示</button>
+          </div>
+          <div class="grid2">
+            <div>
+              <label class="lbl" for="setModel">文本模型</label>
+              <input class="input" id="setModel" type="text" spellcheck="false" placeholder="deepseek-chat" list="modelOptions" />
+            </div>
+            <div>
+              <label class="lbl" for="setVision">视觉模型（截图用）</label>
+              <input class="input" id="setVision" type="text" spellcheck="false" placeholder="可留空" list="modelOptions" />
+            </div>
+          </div>
+          <datalist id="modelOptions"></datalist>
+          <label class="lbl" for="setName">姓名（可选，用于自检）</label>
+          <input class="input" id="setName" type="text" placeholder="例如：李四" />
+          <label class="check-row">
+            <input type="checkbox" id="setFast" checked />
+            <span>快速模式：关闭 Qwen3 的思考（推荐，出字快很多）</span>
+          </label>
+          <label class="check-row">
+            <input type="checkbox" id="setAnchors" checked />
+            <span>提炼 JD 关键词：只用简历里有依据的 JD 词，避开没做过的技术（更贴合岗位，多一次模型调用）</span>
+          </label>
+          <p class="tip">
+            Key 只保存在本机浏览器。生成时简历和 JD 会发送给上面填写的模型服务商；扩展作者不收集任何数据。
+            <br />截图识别必须用支持图片的视觉模型；不知道模型 ID 就点「拉取模型」，再点模型输入框下拉选择。
+          </p>
+          <button class="primary" id="btnSaveSettings" type="button">保存设置</button>
+        </section>
+
+        <section class="card">
+          <div class="card-head"><span class="card-title">本机数据</span></div>
+          <div class="data-row">
+            <span id="dataResume">未上传简历</span>
+            <button class="mini" id="btnClearResume" type="button">清除简历</button>
+          </div>
+          <div class="data-row">
+            <span class="muted">简历、Key 都只保存在这台电脑的浏览器里</span>
+            <button class="mini danger" id="btnClearAll" type="button">清除全部</button>
+          </div>
+        </section>
+
+        <p class="version">JD 打招呼助手 v1.0.0 · 只生成文字，不会替你发送消息</p>
+      </main>
+
+      <div class="toast hidden" id="toast"></div>
+    </div>
+
+    <input type="file" id="fileResume" accept=".pdf,.docx,.txt,.md,.markdown" hidden />
+    <input type="file" id="fileShot" accept="image/png,image/jpeg,image/webp" hidden />
+
+    <script src="src/platform.js"></script>
+    <script src="vendor/pdf.min.js"></script>
+    <script type="module" src="panel.js"></script>
+  </body>
+</html>

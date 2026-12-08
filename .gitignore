@@ -1,0 +1,33 @@
+# 本地个人数据：绝对不能提交
+jd-agent/resume.md
+dev/sample-resume.pdf
+dev/sample-resume.docx
+.env
+.env.*
+*.key
+*.pem
+
+# 浏览器测试配置与产物
+build/
+build/chrome-*/
+build/edge-*/
+build/test-extension/
+build/zip-test/
+build/vendor-src/
+build/sessions/
+build/*.tgz
+
+# 依赖和打包产物
+node_modules/
+dev/node_modules/
+dist/
+*.zip
+
+# 系统文件
+.DS_Store
+Thumbs.db
+desktop.ini
+# 本地截图与 Python 缓存
+dev/jd-sample.png
+__pycache__/
+*.pyc

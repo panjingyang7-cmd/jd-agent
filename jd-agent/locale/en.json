@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "JD Agent",
+    "description": "Turns a pasted job description plus your resume into a ready-to-send first message for a BOSS Zhipin recruiter. The JD button at the sidebar foot opens a standalone page (paste the JD on the left, three variants on the right, one-click copy); you can also paste a JD or send a screenshot in chat. A built-in check blocks metrics, questions, and template phrases. Generation uses the model you pick and never sends messages for you."
+  }
+}

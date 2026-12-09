@@ -19,6 +19,46 @@ const TECHNOLOGIES = ['LangGraph', 'RAG', 'Function Calling', 'Pydantic', 'Postg
 const has = (text, term) => String(text).toLowerCase().includes(term.toLowerCase())
 const actionPattern = /参与|接入|实现|使用|通过|基于|构建|校验|设置|记录|检索|部署|接收|领取|恢复|分块|标注|评估|测试|整理|负责|保存|缓存|输出|回填|重排|精排|开发/
 const roleOf = (text, fallback = '') => /参与|协助/.test(text) ? '参与' : /主导|牵头/.test(text) ? '主导' : /独立负责/.test(text) ? '独立负责' : /负责/.test(text) ? '负责' : fallback || '未明确'
+const itemPrefix = /^(?:[-*+]\s+|[•●▪·]\s*|\d+[.、)）]\s*)/
+const plainSection = /^(?:项目经历|项目经验|实习经历|工作经历|工作经验|专业技能|个人技能|技术能力|技能|教育背景|教育经历|自我评价|projects?|skills|education|(?:work )?experience)$/i
+const roleLabel = /^(?:项目角色|职责|角色)\s*[:：]/
+const fieldLabel = /^[\p{L}\d][\p{L}\d ]{0,18}[:：]/u
+const danglingPhrase = /[，,、（(]$|(?:通过|使用|基于|采用|利用|参与|协助|负责|主导|牵头|以及|并|将)$/
+
+function unwrapEvidence(value) {
+  return value.replace(/(?<=[A-Za-z0-9])[ \t]*\r?\n[ \t]*(?=[A-Za-z0-9])/g, ' ')
+    .replace(/[ \t]*\r?\n[ \t]*/g, '')
+}
+
+// The parser may emit one line per PDF row. Join only when the previous text
+// needs a continuation or a Markdown item has an indented continuation.
+function* engineeringUnits(resume) {
+  const lines = String(resume).split(/\r?\n/)
+  for (let index = 0; index < lines.length; index++) {
+    const first = lines[index].trim()
+    if (!first) continue
+    const item = itemPrefix.test(first)
+    const text = first.replace(itemPrefix, '')
+    const start = index
+    const structural = text.startsWith('#') || plainSection.test(text) || fieldLabel.test(text)
+    let evidence = text
+    if (roleLabel.test(text) && /[:：]$/.test(text) && /^(?:参与|协助|主导|牵头|独立负责|负责)/.test(lines[index + 1]?.trim() || '')) {
+      evidence += `\n${lines[++index]}`
+    } else if (!structural) {
+      let previous = text
+      while (index + 1 < lines.length) {
+        const raw = lines[index + 1]
+        const next = raw.trim()
+        if (!next || itemPrefix.test(next) || next.startsWith('#') || plainSection.test(next) || fieldLabel.test(next) || /^【.+】$/.test(next)) break
+        if (!danglingPhrase.test(previous) && !(item && /^[ \t]+\S/.test(raw) && !/[。！？.!?；;]$/.test(previous))) break
+        evidence += `\n${raw}`
+        previous = next
+        index++
+      }
+    }
+    yield { index: start, text: unwrapEvidence(evidence), evidence }
+  }
+}
 
 export function extractRequirements(jd) {
   let kind = 'core'
@@ -41,18 +81,17 @@ export function extractRequirements(jd) {
 export function extractEngineeringFacts(resume) {
   let section = 'unknown', project = '', role = ''
   const facts = []
-  for (const [index, raw] of String(resume).split('\n').entries()) {
-    const text = raw.trim().replace(/^[-*]\s+|^\d+[.、]\s*/, '')
-    if (!text) continue
+  for (const { index, text, evidence } of engineeringUnits(resume)) {
     const heading = text.match(/^(#{1,6})\s+(.+)$/)
-    if (heading) {
-      if (heading[1].length <= 2) {
-        section = /技能|能力|skill/i.test(heading[2]) ? 'skills' : /项目|实习|工作|经历|project|experience/i.test(heading[2]) ? 'project' : 'other'
+    if (heading || plainSection.test(text)) {
+      const title = heading?.[2] ?? text
+      if (!heading || heading[1].length <= 2) {
+        section = /技能|能力|skill/i.test(title) ? 'skills' : /项目|实习|工作|project|experience/i.test(title) ? 'project' : 'other'
         project = ''; role = ''
-      } else { project = heading[2]; role = '' }
+      } else { project = title; role = '' }
       continue
     }
-    if (/^(?:项目角色|职责|角色)\s*[:：]/.test(text)) { role = roleOf(text); continue }
+    if (roleLabel.test(text)) { role = roleOf(text); continue }
     if (/^(?:项目|项目名称)\s*[:：]/.test(text)) { project = text.replace(/^.*?[:：]/, ''); section = 'project'; role = ''; continue }
     const technologies = TECHNOLOGIES.filter(term => has(text, term))
     const tasks = TASKS.filter(task => task.terms.test(text))
@@ -66,7 +105,7 @@ export function extractEngineeringFacts(resume) {
       actions: task.actions.filter(term => has(text, term)) }))
       .filter(task => task.groups.every(group => group.length) && task.actions.length)
     facts.push({ id: `line-${index + 1}`, project: project || (section === 'project' ? '相关经历' : ''), role: roleOf(text, role), strength,
-      evidence: text, technologies, tasks: evidenceTasks })
+      evidence, technologies, tasks: evidenceTasks })
   }
   return facts
 }
@@ -85,12 +124,14 @@ export function engineeringPlan(jd, resume, proposals = []) {
   })
   for (const [index, row] of (Array.isArray(proposals) ? proposals : []).entries()) {
     const requirement = typeof row?.requirement === 'string' ? row.requirement.trim() : ''
-    const evidence = typeof row?.evidence === 'string' ? row.evidence.trim() : ''
-    const mechanism = typeof row?.mechanism === 'string' ? row.mechanism.trim() : ''
-    const action = typeof row?.action === 'string' ? row.action.trim() : ''
-    const fact = inventory.find(item => item.strength === 'project' && evidence.length >= 8 && item.evidence.includes(evidence))
-    if (!requirement || !String(jd).includes(requirement) || !fact || mechanism.length < 4 || !fact.evidence.includes(mechanism) || /^[A-Za-z][A-Za-z0-9.+#_-]*$/.test(mechanism) || TECHNOLOGIES.some(term => term.toLowerCase() === mechanism.toLowerCase())) continue
-    if (action.length < 2 || !actionPattern.test(action) || !fact.evidence.includes(action)) continue
+    const evidence = typeof row?.evidence === 'string' ? unwrapEvidence(row.evidence.trim()) : ''
+    const mechanism = typeof row?.mechanism === 'string' ? unwrapEvidence(row.mechanism.trim()) : ''
+    const action = typeof row?.action === 'string' ? unwrapEvidence(row.action.trim()) : ''
+    const fact = inventory.find(item => item.strength === 'project' && evidence.length >= 8 && unwrapEvidence(item.evidence).includes(evidence))
+    if (!requirement || !String(jd).includes(requirement) || !fact) continue
+    const factText = unwrapEvidence(fact.evidence)
+    if (mechanism.length < 4 || !factText.includes(mechanism) || /^[A-Za-z][A-Za-z0-9.+#_-]*$/.test(mechanism) || TECHNOLOGIES.some(term => term.toLowerCase() === mechanism.toLowerCase())) continue
+    if (action.length < 2 || !actionPattern.test(action) || !factText.includes(action)) continue
     const req = requirements.find(item => item.text.includes(requirement))
     weighted.push({ ...fact, requirement, requirementKind: req?.kind || 'core', task: `semantic-${index}`, label: requirement.slice(0, 22),
       groups: [[mechanism], [action]], actions: [action], score: (req?.kind === 'duty' ? 20 : req?.kind === 'preferred' ? 8 : 16) + 14, matchSource: 'model_quote' })

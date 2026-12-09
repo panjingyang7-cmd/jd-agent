@@ -30,6 +30,62 @@ test('facts retain project ownership, participation and source quotes', () => {
   assert.ok(facts.find(fact => fact.evidence.includes('仅了解 vLLM')).strength === 'awareness')
 })
 
+const wrappedQueueJd = '岗位职责：实现后台任务队列并支持 Worker 领取。'
+const wrappedQueueQuote = '实现后台任务队列，通过\nPostgreSQL 持久化任务并支持 Worker 并发领取。'
+const wrappedQueueResume = `## 项目经历
+### 示例预约服务
+项目角色：
+协助开发
+- ${wrappedQueueQuote}
+### 示例通知工具
+项目角色：主导
+- 使用 Redis 保存会话。`
+
+test('wrapped project work keeps the action, mechanism, role and project in the writing context', async t => {
+  const plan = matchingMetadata(wrappedQueueJd, wrappedQueueResume)
+  const [fact] = plan.engineering.selected
+  assert.deepEqual(fact && { project: fact.project, role: fact.role, evidence: fact.evidence, task: fact.task }, {
+    project: '示例预约服务', role: '参与', evidence: wrappedQueueQuote, task: 'queue',
+  })
+  assert.ok(fact.actions.includes('持久化'))
+  assert.ok(checkEngineeringEvidence('我主导后台任务队列，通过 PostgreSQL 持久化任务并支持 Worker 领取。', plan).some(issue => issue.includes('角色升级')))
+  t.mock.method(globalThis, 'fetch', async (_url, request) => {
+    const [system] = JSON.parse(request.body).messages
+    assert.ok(system.content.includes(`项目：示例预约服务；角色：参与\n${wrappedQueueQuote}`))
+    assert.ok(!system.content.includes('示例通知工具'))
+    return new Response(JSON.stringify({ choices: [{ message: { content: '我参与后台任务队列实现，通过 PostgreSQL 持久化任务并支持 Worker 领取。' } }] }))
+  })
+  await generateVariants({ jd: wrappedQueueJd, resumeText: wrappedQueueResume, count: 1, settings: { baseURL: 'http://localhost/v1', model: 'mock', jdAnchors: false } })
+})
+
+test('wrapped engineering evidence stops at new items, projects and sections', () => {
+  const start = '## 项目经历\n### 示例预约服务\n- 参与实现后台任务队列，通过'
+  const mechanism = 'PostgreSQL 持久化任务并支持 Worker 并发领取。'
+  for (const boundary of ['\n- ', '\n• ', '\n1) ', '\n\n', '\n### 示例通知工具\n', '\n项目名称：示例通知工具\n', '\n专业技能\n']) {
+    const facts = extractEngineeringFacts(`${start}${boundary}${mechanism}`)
+    assert.ok(!facts.some(fact => fact.evidence.includes('后台任务队列') && fact.evidence.includes('Worker')), JSON.stringify(boundary))
+  }
+  const skills = extractEngineeringFacts(`${start}\n专业技能\n${mechanism}`)
+  assert.ok(skills.some(fact => fact.evidence === mechanism && !fact.project && fact.strength === 'listed'))
+})
+
+test('wrapped project quotes stay verifiable in model proposals and long resume excerpts', () => {
+  const semanticJd = '岗位职责：设计预约执行链路。'
+  const row = { requirement: '设计预约执行链路', evidence: wrappedQueueQuote.replace('\n', ''), mechanism: 'PostgreSQL 持久化任务', action: '实现' }
+  const proposed = engineeringPlan(semanticJd, wrappedQueueResume, [row]).selected
+  assert.ok(proposed.some(fact => fact.matchSource === 'model_quote' && fact.evidence === wrappedQueueQuote))
+  const mixed = engineeringPlan(semanticJd, wrappedQueueResume, [{ ...row, mechanism: 'Redis 保存会话' }]).selected
+  assert.deepEqual(mixed, [])
+
+  const filler = '\n' + '其他背景。'.repeat(2300)
+  const long = '## 教育背景' + filler + '\n' + wrappedQueueResume + filler
+  const context = prepareResumeContext(wrappedQueueJd, long)
+  const [fact] = engineeringPlan(wrappedQueueJd, context).selected
+  assert.ok(fact.project.endsWith('示例预约服务'))
+  assert.equal(fact.role, '参与')
+  assert.equal(fact.evidence, wrappedQueueQuote)
+})
+
 test('writing context removes unselected broad stack labels while preserving selected mechanisms', () => {
   const plan = planFor('backend-recovery')
   const context = writingResume(resume, plan, engineeringAngles(plan, 3)[0])

@@ -86,9 +86,16 @@ try {
   assert.deepEqual(await readDrafts(page),[])
   assert.equal(await page.evaluate(`${panel}.getElementById('jdInput').value`),'')
   checks.push('explicit clear is not resurrected after refresh')
-  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `if(location.pathname === '/panel.html') { const key='jdagent.view:'+(new URLSearchParams(location.search).get('tab') || 'default'); const view={jd:'虚构岗位',jdAtGeneration:'虚构岗位',results:[{angle:'综合',greeting:${JSON.stringify('我是XXX，参与虚构任务服务开发。')},checksPassed:true}]}; localStorage.setItem(key,JSON.stringify(view)); }` })
-  await page.send('Page.reload',{ignoreCache:true})
+  // Leave the panel before seeding history so its pagehide autosave has already run.
+  const historyKey = await page.evaluate(`'jdagent.view:' + (new URLSearchParams(${panel}.location.search).get('tab') || 'default')`)
+  const historyPage = new URL('/examples/engineering-cases.json', url).href
+  await page.send('Page.navigate', { url: historyPage })
+  await page.waitFor(`location.href === ${JSON.stringify(historyPage)}`)
+  const history = { jd: '虚构岗位', jdAtGeneration: '虚构岗位', results: [{ angle: '综合', greeting: '我是XXX，参与虚构任务服务开发。', checksPassed: true }] }
+  await page.evaluate(`localStorage.setItem(${JSON.stringify(historyKey)}, ${JSON.stringify(JSON.stringify(history))})`)
+  await page.send('Page.navigate', { url })
   await ready(page,1)
+  assert.deepEqual(await readDrafts(page), history.results.map(item => item.greeting))
   await page.evaluate(`${panel}.querySelectorAll('details.issues').forEach(node=>node.open=true)`)
   assert.ok(await page.evaluate(`${panel}.getElementById('results').innerText.includes('姓名占位符')`))
   checks.push('restored historical placeholder drafts are marked for review')

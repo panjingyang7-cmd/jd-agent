@@ -1,6 +1,6 @@
 {
   "name": "@local/jd-agent",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "private": true,
   "type": "module",
   "description": "Turn a pasted job description plus the candidate's resume into a ready-to-send BOSS Zhipin greeting.",

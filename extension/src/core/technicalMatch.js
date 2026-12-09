@@ -27,7 +27,7 @@ function normalize(text) {
     .replace(/\s+/g, ' ').trim()
 }
 
-function termPattern(value) {
+export function technicalTermPattern(value) {
   const text = normalize(value)
   const left = /^[a-z0-9_.+#-]/i.test(text) ? '(?<![A-Za-z0-9_+#-])(?<![A-Za-z0-9]\\.)' : ''
   const right = /[a-z0-9_.+#-]$/i.test(text) ? '(?![A-Za-z0-9_+#-]|\\.[A-Za-z0-9])' : ''
@@ -42,7 +42,7 @@ function compile(alternative) {
   const { terms, depth, actions, qualifiers = [] } = alternative ?? {}
   if (!DEPTHS.includes(depth) || !isTermList(terms) || (actions !== undefined && !isTermList(actions)) ||
       !Array.isArray(qualifiers) || !qualifiers.every(isTermList)) return null
-  return { depth, terms: terms.map(termPattern), actions: actions?.map(termPattern), qualifiers: qualifiers.map(group => group.map(termPattern)) }
+  return { depth, terms: terms.map(technicalTermPattern), actions: actions?.map(technicalTermPattern), qualifiers: qualifiers.map(group => group.map(technicalTermPattern)) }
 }
 
 function evidenceRecord(fact, role, excerpt) {

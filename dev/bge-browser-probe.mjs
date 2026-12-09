@@ -2,8 +2,8 @@
 import * as ort from './ort.wasm.min.mjs'
 import { Tokenizer } from './tokenizers.min.mjs'
 import { extractEngineeringFacts } from './core/engineering.js'
-import { splitJd } from './core/jd.js'
 import { assessTechnicalMatch } from './core/technicalMatch.js'
+import { parseTechnicalRequirements } from './core/technicalRequirements.js'
 
 function requireThat(condition, message) {
   if (!condition) throw new Error(message)
@@ -102,13 +102,19 @@ async function runProbe() {
         factByLabel.set(id, matches[0])
         evidence.push({ id, vector: await encode(matches[0].evidence) })
       }
-      const { sections } = splitJd(fixture.jd)
+      const parsed = parseTechnicalRequirements(fixture.jd)
+      const requirements = parsed.requirements.filter(item => item.section !== 'duties')
+      requireThat(parsed.scopeComplete && requirements.length === fixture.queries.length, `JD parser changed the assessed scope in ${fixture.id}`)
       const fixtureRows = []
       for (const [index, query] of fixture.queries.entries()) {
-        requireThat(sections[query.section].includes(query.source), `Source query missing from parsed ${query.section}`)
+        const requirement = requirements[index]
+        requireThat(requirement.text === query.source && requirement.section === query.section && requirement.hard === query.hard,
+          `Missing or reclassified JD requirement ${index + 1} in ${fixture.id}`)
+        requireThat(JSON.stringify(requirement.alternatives.map(item => [item.terms[0], item.depth])) ===
+          JSON.stringify(query.alternatives.map(item => [item.terms[0], item.depth])), `Incorrect JD criterion ${index + 1} in ${fixture.id}`)
         const labels = [...query.gold, ...query.confusable]
         requireThat(new Set(labels).size === labels.length && labels.every(id => Object.hasOwn(fixture.evidence, id)), 'Invalid evidence labels')
-        const vector = await encode(query.source)
+        const vector = await encode(requirement.queryText)
         const sparse = rank(evidence, candidate => lexicalDot(vector.sparse, candidate.sparse))
         const dense = rank(evidence, candidate => dot(vector.dense, candidate.dense))
         const keyword = rank(evidence, candidate => lexicalDot(vector.keywords, candidate.keywords))
@@ -120,15 +126,16 @@ async function runProbe() {
       }
       rows.push(...fixtureRows)
 
-      const requirements = fixture.queries.map((query, index) => ({ ...query, id: String(index + 1), text: query.source }))
-      const assess = (retrieval, select) => assessTechnicalMatch({ requirements, retrieval, scopeComplete: true, resumeAvailable: true,
+      const assess = (retrieval, select) => assessTechnicalMatch({ requirements, retrieval, scopeComplete: parsed.scopeComplete, resumeAvailable: true,
         candidates: new Map(requirements.map((item, index) => [item.id, select(fixtureRows[index])])) })
       const allFacts = assess('hybrid', () => [...factByLabel.values()])
       const allById = new Map([...allFacts.required, ...allFacts.preferred].map(item => [item.id, item.status]))
-      requireThat(requirements.every(item => allById.get(item.id) === item.expected), `Evidence classifier misses a complete-pool annotation in ${fixture.id}`)
+      requireThat(requirements.every((item, index) => allById.get(item.id) === fixture.queries[index].expected),
+        `Evidence classifier misses a complete-pool annotation in ${fixture.id}`)
+      const queryById = new Map(requirements.map((item, index) => [item.id, index + 1]))
       for (const retrieval of Object.keys(fixtureRows[0].methods)) {
         const result = assess(retrieval, row => row.methods[retrieval].top.map(id => factByLabel.get(id)))
-        const checks = [...result.required, ...result.preferred].map(item => ({ query: Number(item.id), status: item.status, reason: item.reason }))
+        const checks = [...result.required, ...result.preferred].map(item => ({ query: queryById.get(item.id), status: item.status, reason: item.reason }))
         const falseHardMatches = result.required.filter(item => item.hard && item.status === 'direct' && allById.get(item.id) !== 'direct').length
         assessments.push({ fixture: fixture.id, retrieval, score: result.score, recommend: result.recommend,
           falseHardMatches, falseRecommendations: Number(result.recommend && !allFacts.recommend), checks })

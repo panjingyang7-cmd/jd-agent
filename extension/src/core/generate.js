@@ -10,7 +10,7 @@ import { prepareJd } from './jd.js'
 
 const MAX_ATTEMPTS = 2
 
-async function generateOne({ angle, basePrompt, systemPrompt, settings, anchors, signal, onEvent }) {
+async function generateOne({ angle, index, basePrompt, systemPrompt, settings, anchors, signal, onEvent, onRequest }) {
   const label = angle ? angle.id : '综合'
   const anchorKeywords = anchors && Array.isArray(anchors.keywords) ? anchors.keywords : []
   const anchorAliases = anchors && anchors.aliases && typeof anchors.aliases === 'object' ? anchors.aliases : {}
@@ -40,6 +40,7 @@ async function generateOne({ angle, basePrompt, systemPrompt, settings, anchors,
       enableThinking: settings.fastMode === false ? undefined : false,
       signal,
       timeoutMs: 150000,
+      onRequest: onRequest?.(attempt === 1 ? 'writing' : 'rewrite', index + 1),
     })
     draft = normalizeGreeting(raw)
     issues = checkGreeting(draft, { name: settings.name, anchorGroups, forbiddenKeywords, matching: anchors, angle })
@@ -65,9 +66,10 @@ async function generateOne({ angle, basePrompt, systemPrompt, settings, anchors,
  * @param {{title?:string, company?:string}} [options.page]
  * @param {AbortSignal} [options.signal]
  * @param {(event:object)=>void} [options.onEvent]
+ * @param {(stage:string, variant?:number)=>Function} [options.onRequest] Creates an observer for each request stage.
  */
 export async function generateVariants(options) {
-  const { jd, style, count, settings, resumeText, page, signal, anchors: providedAnchors, onEvent = () => {} } = options
+  const { jd, style, count, settings, resumeText, page, signal, anchors: providedAnchors, onEvent = () => {}, onRequest } = options
   const cleanJd = String(jd ?? '').trim()
   if (!cleanJd) throw new Error('请先粘贴 JD，或上传 JD 截图识别')
   if (!String(resumeText ?? '').trim()) throw new Error('请先上传或粘贴自己的简历')
@@ -91,7 +93,7 @@ export async function generateVariants(options) {
     } else {
       onEvent({ type: 'anchors-start' })
       try {
-        anchors = await extractAnchors({ settings, jd: safeJd, resume: safeResume, signal }) || anchors
+        anchors = await extractAnchors({ settings, jd: safeJd, resume: safeResume, signal, onRequest: onRequest?.('matching') }) || anchors
       } catch (error) {
         if (signal?.aborted) throw error
         onEvent({ type: 'matching-fallback', message: '条件提炼暂不可用，保留本地可核对的优先项' })
@@ -117,15 +119,17 @@ export async function generateVariants(options) {
   onEvent({ type: 'start', count: angles.length, angles: angles.map((angle) => (angle ? angle.id : '综合')) })
 
   const settled = await Promise.allSettled(
-    angles.map((angle) =>
+    angles.map((angle, index) =>
       generateOne({
         angle,
+        index,
         basePrompt: angle ? buildUserPrompt({ ...promptOptions, angle }) : basePrompt,
         systemPrompt: buildSystemPrompt(writingResume(safeResume, anchors, angle), candidateName),
         settings: { ...settings, name: candidateName },
         anchors,
         signal,
         onEvent,
+        onRequest,
       }),
     ),
   )

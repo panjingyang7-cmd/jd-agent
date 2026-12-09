@@ -16,6 +16,7 @@ import { generateVariants } from './src/core/generate.js'
 import { listModels, originPattern, testConnection, testVision, transcribeImage } from './src/core/llm.js'
 import { ANGLES, TRANSCRIBE_PROMPT } from './src/core/prompt.js'
 import { clearSavedView, loadSavedView, saveView } from './src/core/viewStore.js'
+import { clearUsageHistory, loadUsageReport, startUsage } from './src/core/usageStore.js'
 import { resolveCandidateName, checkCandidateIdentity } from './src/core/identity.js'
 
 const $ = (id) => document.getElementById(id)
@@ -545,6 +546,8 @@ async function handleScreenshot(file) {
   $('shotMaskText').textContent = settings.visionModel ? '识别中…' : '识别中（当前用文本模型，可能不支持图片）'
 
   const model = settings.visionModel || settings.model
+  const usage = startUsage('screenshot')
+  let usageStatus = 'failed'
   try {
     const raw = await transcribeImage({
       baseURL: settings.baseURL,
@@ -553,12 +556,14 @@ async function handleScreenshot(file) {
       dataUrl,
       prompt: TRANSCRIBE_PROMPT,
       enableThinking: settings.fastMode === false ? undefined : false,
+      onRequest: usage.request('screenshot'),
     })
     const text = String(raw || '').trim()
     if (!text) throw new Error('图里没有识别到招聘内容，换一张更清晰的截图')
     setJd(text.length > 20000 ? text.slice(0, 20000) : text)
     $('shotMask').classList.add('hidden')
     toast(`截图已识别（${text.length.toLocaleString('zh-CN')} 字），核对后点生成`)
+    usageStatus = 'success'
   } catch (error) {
     $('shotMask').classList.add('hidden')
     const message = error && error.message ? error.message : '识别失败'
@@ -573,10 +578,28 @@ async function handleScreenshot(file) {
     } else {
       toast(message, 'error')
     }
+  } finally {
+    if (!await usage.finish(usageStatus)) toast('截图识别用量保存失败', 'error')
   }
 }
 
 /* ---------------- 设置 ---------------- */
+
+async function exportUsage() {
+  try {
+    const report = await loadUsageReport()
+    const blob = new Blob([JSON.stringify(report, null, 2) + '\n'], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'jd-agent-usage.json'
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    toast('已导出本机模型用量')
+  } catch {
+    toast('本机模型用量导出失败', 'error')
+  }
+}
 
 function renderSettings() {
   $('setBase').value = state.settings.baseURL || ''
@@ -886,6 +909,9 @@ async function onGenerate() {
         : '正在从 JD 中提炼关键词并生成…',
   )
   const startedAt = Date.now()
+  const usage = startUsage('generation')
+  let usageStatus = 'failed'
+  let usageVariants
 
   try {
     const { variants, failures } = await generateVariants({
@@ -897,6 +923,7 @@ async function onGenerate() {
       page: state.page,
       signal: state.abort.signal,
       anchors: cachedAnchors,
+      onRequest: usage.request,
       onEvent: (event) => {
         if (event.type === 'jd-prepared') toast(`JD 超过上限，已优先保留职责和要求；${event.detail.warnings.join(' ') || '请核对输入。'}`, 'error')
         if (event.type === 'anchors-start') setStatus('正在对照 JD 条件与简历证据，寻找优先匹配优势…')
@@ -924,6 +951,8 @@ async function onGenerate() {
         }
       },
     })
+    usageStatus = failures.length ? 'partial' : 'success'
+    usageVariants = { generated: variants.length, failed: failures.length, passedChecks: variants.filter(item => item.checksPassed).length }
     state.results = variants
     state.jdAtGeneration = jdUsed
     state.restoredScope = ''
@@ -961,8 +990,11 @@ async function onGenerate() {
     }
     persistView()
   } finally {
+    if (state.abort?.signal.aborted) usageStatus = 'cancelled'
+    const usageSaved = usage.finish(usageStatus, usageVariants)
     state.abort = null
     setBusy(false)
+    if (!await usageSaved) toast('本次模型用量保存失败', 'error')
   }
 }
 
@@ -1343,6 +1375,7 @@ function bind() {
   $('btnTestVision').addEventListener('click', runVisionTest)
   $('btnListModels').addEventListener('click', loadModelList)
   $('btnSaveSettings').addEventListener('click', saveSettingsFromForm)
+  $('btnExportUsage').addEventListener('click', exportUsage)
   $('btnEye').addEventListener('click', () => {
     const input = $('setKey')
     const showing = input.type === 'text'
@@ -1365,6 +1398,7 @@ function bind() {
     await clearAll()
     window.clearTimeout(saveJdTimer)
     await clearSavedView({ all: true })
+    const clearedUsage = await clearUsageHistory().then(() => true, () => false)
     state.settings = await loadSettings()
     state.resume = null
     state.jd = ''
@@ -1379,7 +1413,7 @@ function bind() {
     renderSegments()
     renderEmptyState()
     updateSetupBanner()
-    toast('本地数据已清除')
+    toast(clearedUsage ? '本地数据已清除' : '模型用量记录清除失败，请重试', clearedUsage ? '' : 'error')
   })
 
   document.addEventListener('keydown', (event) => {

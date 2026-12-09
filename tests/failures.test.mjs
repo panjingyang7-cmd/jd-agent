@@ -78,6 +78,54 @@ test('one failed variant keeps other drafts and identifies missing version', asy
   assert.match(result.failures[0].message, /503/)
 })
 
+test('reports every matching, writing and rewrite request with provider usage or unknown counts', async t => {
+  const requests = []
+  const observe = (stage, variant) => request => {
+    const entry = { stage, variant, ...request }
+    requests.push(entry)
+    return result => Object.assign(entry, result)
+  }
+  mockFetch(t, async (_url, { body }) => {
+    const payload = JSON.parse(body)
+    const prompt = payload.messages[1].content
+    if (payload.messages[0].content.includes('招聘 JD 与简历匹配分析助手')) {
+      return payload.enable_thinking === false ? new Response('{"error":{}}', { status: 400 }) : response('{"keywords":[]}')
+    }
+    if (prompt.includes('【本版侧重点：技术广度】')) return new Response('{"error":{}}', { status: 503 })
+    const content = prompt.includes('上一版未通过检查') ? '我是李雷。' + '参与后端开发并整理接口文档。'.repeat(14) : '贵司方便的话聊聊？'
+    const usage = { prompt_tokens: 200, completion_tokens: 0, prompt_tokens_details: { cached_tokens: 40 }, completion_tokens_details: { reasoning_tokens: 0 } }
+    return new Response(JSON.stringify({ choices: [{ message: { content } }], usage }))
+  })
+  const result = await generateVariants({ jd: 'Python 后端', resumeText: '李雷，Python 开发', settings: { ...settings, model: 'qwen3-test', jdAnchors: true }, count: 2, onRequest: observe })
+  assert.equal(result.variants.length, 1)
+  assert.equal(result.failures.length, 1)
+  assert.deepEqual(requests.map(({ stage, variant, compatibilityRetry, status, inputTokens, outputTokens }) => [stage, variant, compatibilityRetry, status, inputTokens, outputTokens]), [
+    ['matching', undefined, false, 'http-error', null, null],
+    ['matching', undefined, true, 'success', null, null],
+    ['writing', 1, false, 'success', 200, 0],
+    ['writing', 2, false, 'http-error', null, null],
+    ['rewrite', 1, false, 'success', 200, 0],
+  ])
+  assert.equal(requests[2].cachedInputTokens, 40)
+  assert.equal(requests[2].reasoningTokens, 0)
+  assert.ok(requests.every(request => request.elapsedMs >= 0))
+})
+
+test('records timeout and cancellation without fabricating token counts', async t => {
+  mockFetch(t, abortingFetch)
+  const traces = []
+  const onRequest = () => result => traces.push(result)
+  await assert.rejects(chatCompletion({ ...options, timeoutMs: 10, onRequest }), /请求超时/)
+  const controller = new AbortController()
+  const request = chatCompletion({ ...options, signal: controller.signal, onRequest })
+  controller.abort()
+  await assert.rejects(request, /已取消/)
+  await assert.rejects(chatCompletion({ ...options, signal: controller.signal, onRequest }), /已取消/)
+  assert.deepEqual(traces.map(({ status, inputTokens, outputTokens }) => [status, inputTokens, outputTokens]), [
+    ['timeout', null, null], ['cancelled', null, null],
+  ])
+})
+
 test('empty inputs and pre-cancelled generation never call model', async t => {
   const mocked = t.mock.method(globalThis, 'fetch', () => { throw new Error('unexpected request') })
   await assert.rejects(generateVariants({ jd: '', resumeText: '简历', settings }), /先粘贴 JD/)

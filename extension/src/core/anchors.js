@@ -122,7 +122,7 @@ function hasResumeSupport(term, resumeLower) {
  * @param {object} options { settings, jd, resume, signal }
  * @returns {Promise<{role:string, company:string, scenario:string, keywords:string[], unsupported:string[]}|null>}
  */
-export async function extractAnchors({ settings, jd, resume, signal }) {
+export async function extractAnchors({ settings, jd, resume, signal, onRequest }) {
   const raw = await chatCompletion({
     baseURL: settings.baseURL,
     apiKey: settings.apiKey,
@@ -139,6 +139,7 @@ export async function extractAnchors({ settings, jd, resume, signal }) {
     temperature: 0,
     timeoutMs: 60000,
     signal,
+    onRequest,
   })
 
   const data = parseJson(raw)

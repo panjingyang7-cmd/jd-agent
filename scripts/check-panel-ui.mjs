@@ -32,6 +32,8 @@ try {
   await page.waitFor(`${panel}?.getElementById('resumeCard')?.innerText.includes('已就绪')`)
   const click = id => page.evaluate(`${panel}.getElementById(${JSON.stringify(id)}).click()`)
   const hasClass = (id, name = 'hidden') => page.evaluate(`${panel}.getElementById(${JSON.stringify(id)}).classList.contains(${JSON.stringify(name)})`)
+  const usageModule = `import(new URL('./src/core/usageStore.js', ${panel}.URL).href)`
+  const usageReport = () => page.evaluate(`${usageModule}.then(module => module.loadUsageReport())`)
   const capture = async name => {
     await new Promise(resolve => setTimeout(resolve, 350))
     const clip = await page.evaluate(`(() => {const r=document.getElementById('jd-agent-host').shadowRoot.querySelector('.panel').getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,scale:1}})()`)
@@ -102,6 +104,11 @@ try {
   assert.ok(!await hasClass('draftsView'))
   assert.deepEqual(await page.evaluate(`[...${panel}.querySelectorAll('.greeting')].map(n=>n.textContent)`), drafts)
   checks.push('refresh restores drafts directly into the drafts workspace')
+  const completed = await wait(async () => (await usageReport()).operations.find(record => record.status === 'success'), 'persisted generation usage')
+  assert.equal(completed.byStage.writing.requestCount, 3)
+  assert.equal(completed.byStage.writing.reportedInputTokens, 3000)
+  assert.equal(completed.byStage.writing.reportedOutputTokens, 900)
+  assert.deepEqual(completed.requests.filter(request => request.stage === 'writing').map(request => request.variant), [1, 2, 3])
   await click('btnCompose')
   await page.evaluate(`(() => {const w=${panel}.defaultView, original=w.fetch.bind(w); w.fetch=async (...args)=>{await new Promise(resolve=>setTimeout(resolve,600)); return original(...args)} })()`)
   await click('btnGenerate')
@@ -111,6 +118,40 @@ try {
   await page.waitFor(`${panel}.getElementById('btnCancelGeneration').classList.contains('hidden') && ${panel}.getElementById('status').textContent.includes('已取消')`)
   assert.deepEqual(await page.evaluate(`[...${panel}.querySelectorAll('.greeting')].map(n=>n.textContent)`), drafts)
   checks.push('a visible cancel action stops regeneration while keeping previous drafts')
+  const cancelled = await wait(async () => (await usageReport()).operations.find(record => record.status === 'cancelled'), 'persisted cancelled usage')
+  assert.ok(cancelled.requests.some(request => request.status === 'cancelled' && request.inputTokens === null))
+
+  await page.evaluate(`(async () => {
+    const d=${panel}, w=d.defaultView, canvas=d.createElement('canvas');
+    const file=new w.File([await new Promise(resolve=>canvas.toBlob(resolve))], 'fictional.png', { type:'image/png' });
+    const input=d.getElementById('fileShot'), transfer=new w.DataTransfer();
+    transfer.items.add(file); input.files=transfer.files; input.dispatchEvent(new w.Event('change'));
+  })()`)
+  const screenshot = await wait(async () => (await usageReport()).operations.find(record => record.kind === 'screenshot' && record.status === 'success'), 'screenshot model usage')
+  assert.equal(screenshot.byStage.screenshot.reportedInputTokens, 1000)
+
+  await click('btnSettings')
+  await page.evaluate(`(() => {const w=${panel}.defaultView;
+    const makeUrl=w.URL.createObjectURL.bind(w.URL);
+    w.URL.createObjectURL=blob=>{blob.text().then(text=>{w.__usageExport=JSON.parse(text)});return makeUrl(blob)};
+    w.HTMLAnchorElement.prototype.click=function(){w.__usageDownload=this.download};
+  })()`)
+  await click('btnExportUsage')
+  const exported = await wait(() => page.evaluate(`${panel}.defaultView.__usageExport`), 'usage export')
+  assert.equal(await page.evaluate(`${panel}.defaultView.__usageDownload`), 'jd-agent-usage.json')
+  assert.equal(exported.operations.length, 3)
+  assert.deepEqual(exported.operations.find(record => record.id === completed.id), completed)
+  assert.ok(!JSON.stringify(exported).includes(original))
+  assert.ok(drafts.every(draft => !JSON.stringify(exported).includes(draft)))
+
+  const late = `window.__lateUsage`
+  await page.evaluate(`${usageModule}.then(module => {${late}=module.startUsage('generation');return ${late}.finish('pending')})`)
+  await page.evaluate(`${panel}.defaultView.confirm=()=>true`)
+  await click('btnClearAll')
+  await wait(async () => (await usageReport()).operations.length === 0, 'clear-all wipes usage history')
+  await page.evaluate(`${late}.finish('success')`)
+  assert.deepEqual((await usageReport()).operations, [])
+  checks.push('local metering survives reload, records cancelled and vision requests, exports only metadata and stays cleared after late writes')
   await writeFile('build/panel-ui-check.json', JSON.stringify({ fictional: true, modelCalls: 'local fixed replies only', checks }, null, 2) + '\n')
   console.log('Panel UI checks passed:', JSON.stringify(checks))
 } catch (error) {

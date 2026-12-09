@@ -22,6 +22,9 @@ const roleOf = (text, fallback = '') => /参与|协助/.test(text) ? '参与' : 
 const itemPrefix = /^(?:[-*+]\s+|[•●▪·]\s*|\d+[.、)）]\s*)/
 const plainSection = /^(?:项目经历|项目经验|实习经历|工作经历|工作经验|专业技能|个人技能|技术能力|技能|教育背景|教育经历|自我评价|projects?|skills|education|(?:work )?experience)$/i
 const roleLabel = /^(?:项目角色|职责|角色)\s*[:：]/
+const roleStart = /^(?:参与|协助|主导|牵头|独立负责|负责)/
+const roleOnly = /^(?:开发|实现|设计|测试|维护)?[。.!！]?$/
+const deniedOrOtherWork = /(?:未|没有|不)(?:曾|直接|实际)?(?:参与|协助|负责|主导|牵头|独立负责|实现|开发)|(?:由|交给)(?:同事|他人|其他成员|\p{Script=Han}{0,8}(?:团队|组))|(?:同事|他人|其他成员)(?:负责|主导|实现|开发)/u
 const fieldLabel = /^[\p{L}\d][\p{L}\d ]{0,18}[:：]/u
 const danglingPhrase = /[，,、（(]$|(?:通过|使用|基于|采用|利用|参与|协助|负责|主导|牵头|以及|并|将)$/
 
@@ -34,6 +37,7 @@ function unwrapEvidence(value) {
 // needs a continuation or a Markdown item has an indented continuation.
 function* engineeringUnits(resume) {
   const lines = String(resume).split(/\r?\n/)
+  let roleValueLine = -1
   for (let index = 0; index < lines.length; index++) {
     const first = lines[index].trim()
     if (!first) continue
@@ -42,8 +46,11 @@ function* engineeringUnits(resume) {
     const start = index
     const structural = text.startsWith('#') || plainSection.test(text) || fieldLabel.test(text)
     let evidence = text
-    if (roleLabel.test(text) && /[:：]$/.test(text) && /^(?:参与|协助|主导|牵头|独立负责|负责)/.test(lines[index + 1]?.trim() || '')) {
-      evidence += `\n${lines[++index]}`
+    const roleValue = roleLabel.test(text) && /[:：]$/.test(text) ? lines[index + 1]?.trim() || '' : ''
+    if (roleStart.test(roleValue)) {
+      evidence += `\n${lines[index + 1]}`
+      if (roleOnly.test(roleValue.replace(roleStart, '').trim())) index++
+      else roleValueLine = index + 1
     } else if (!structural) {
       let previous = text
       while (index + 1 < lines.length) {
@@ -56,7 +63,10 @@ function* engineeringUnits(resume) {
         index++
       }
     }
-    yield { index: start, text: unwrapEvidence(evidence), evidence }
+    const joined = unwrapEvidence(evidence)
+    // A role description can mention teammates' work or what the candidate did not do.
+    if (start === roleValueLine && deniedOrOtherWork.test(joined)) continue
+    yield { index: start, text: joined, evidence }
   }
 }
 

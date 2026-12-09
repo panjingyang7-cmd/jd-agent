@@ -69,6 +69,34 @@ test('wrapped engineering evidence stops at new items, projects and sections', (
   assert.ok(skills.some(fact => fact.evidence === mechanism && !fact.project && fact.strength === 'listed'))
 })
 
+test('a wrapped role field can contain a project action as well as the role', () => {
+  const evidence = `参与${wrappedQueueQuote}`
+  const input = `## 项目经历\n### 示例预约服务\n项目角色：\n${evidence}\n### 示例通知工具\n项目角色：主导\n- 使用 Redis 保存会话。`
+  const plan = matchingMetadata(wrappedQueueJd, input)
+  const [fact] = plan.engineering.selected
+  assert.deepEqual(fact && { project: fact.project, role: fact.role, evidence: fact.evidence }, {
+    project: '示例预约服务', role: '参与', evidence,
+  })
+  assert.ok(fact.actions.includes('持久化'))
+  assert.ok(!fact.evidence.includes('Redis'))
+})
+
+test('wrapped role fields do not ground work explicitly denied or attributed to others', () => {
+  const project = '## 项目经历\n### 示例预约服务\n项目角色：\n'
+  const mechanism = '\nPostgreSQL 持久化任务并支持 Worker 并发领取。'
+  for (const role of [
+    '参与需求整理，未参与实现后台任务队列，通过',
+    '负责需求整理，未负责实现后台任务队列，通过',
+    '负责需求整理，后台任务队列由同事通过',
+    '负责需求整理，后台任务队列由后端团队通过',
+    '负责需求整理，后台任务队列交由平台组通过',
+  ]) {
+    const evidence = role + mechanism
+    const proposal = { requirement: '实现后台任务队列', evidence, action: '领取', mechanism: 'PostgreSQL 持久化任务' }
+    assert.deepEqual(engineeringPlan(wrappedQueueJd, project + evidence, [proposal]).selected, [], role)
+  }
+})
+
 test('wrapped project quotes stay verifiable in model proposals and long resume excerpts', () => {
   const semanticJd = '岗位职责：设计预约执行链路。'
   const row = { requirement: '设计预约执行链路', evidence: wrappedQueueQuote.replace('\n', ''), mechanism: 'PostgreSQL 持久化任务', action: '实现' }

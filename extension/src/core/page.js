@@ -1,5 +1,5 @@
 /** Extract only visible job scopes; ambiguity is returned to the panel instead of guessed. */
-import { prepareJd } from './jd.js'
+import { MAX_JD_CHARS, prepareJd } from './jd.js'
 
 const BODY = '.job-sec-text, .job-detail-section, .job-intro-container, .chat-job-detail'
 const SCOPE = '.job-detail-box, .job-detail-container, .job-detail, .job-intro-container, .chat-job-detail, [role="dialog"], article'
@@ -108,13 +108,15 @@ export function extractJobPage(doc, { candidateId } = {}) {
     const prepared = prepareJd(raw, { cleanNoise: true, title, company })
     if (!prepared.text || !Object.values(prepared.sections).some(lines => lines.length)) continue
     const identity = jobIds(scope)
-    const item = { id: fingerprint(`${title}\0${company}\0${raw}`), title, company, jd: prepared.text,
+    const technicalJdTruncated = raw.length > MAX_JD_CHARS || scanClipped
+    const technicalJd = technicalJdTruncated ? raw.slice(0, Math.max(0, raw.lastIndexOf('\n', MAX_JD_CHARS - 1))) : raw
+    const item = { id: fingerprint(`${title}\0${company}\0${raw}`), title, company, jd: prepared.text, technicalJd, technicalJdTruncated,
       readMeta: { ...prepared, text: undefined, scanClipped, skippedBlocks: read.reduce((sum, item) => sum + item.skippedBlocks, 0), source: bodies.length ? '职位描述区域' : '含职责/要求的局部区域' },
       urlMatch: !!currentJobId && identity.includes(currentJobId),
       active: !!scope.closest('[aria-selected="true"],[data-active="true"],.job-detail.active,.job-detail-box.active,.job-detail-container.active'),
       dialog: !!scope.closest('[role="dialog"],.job-detail-dialog,.job-detail-modal') }
     if (item.readMeta.scanClipped) item.readMeta.warnings.push('局部页面内容过长，扫描已达上限，请核对末尾要求。')
-    if (!candidates.some(existing => existing.id === item.id || (existing.jd === item.jd && existing.title === item.title))) candidates.push(item)
+    if (!candidates.some(existing => existing.id === item.id)) candidates.push(item)
   }
   let selected = candidateId ? candidates.find(item => item.id === candidateId) : candidates.length === 1 && !incompleteScopes ? candidates[0] : null
   if (!selected && !candidateId && !incompleteScopes) for (const key of ['dialog', 'urlMatch', 'active']) {
@@ -124,6 +126,6 @@ export function extractJobPage(doc, { candidateId } = {}) {
   const choices = candidates.map(({ id, title, company, readMeta }) => ({ id, title, company, chars: readMeta.originalChars }))
   if (!selected) return { jd: '', title: '', company: '', candidates: choices,
     error: candidateId ? '职位内容已变化，请重新读取后选择。' : incompleteScopes ? '部分职位内容超过扫描上限，请选择并核对预览，或手动粘贴完整职责和要求。' : choices.length ? '检测到多个职位区域，请选择要读取的职位。' : '未找到明确的当前职位详情，请先打开职位详情，或手动粘贴 JD。' }
-  const { id, title, company, jd, readMeta } = selected
-  return { candidateId: id, title, company, jd, readMeta, candidates: choices }
+  const { id, title, company, jd, technicalJd, technicalJdTruncated, readMeta } = selected
+  return { candidateId: id, title, company, jd, technicalJd, technicalJdTruncated, readMeta, candidates: choices }
 }

@@ -94,6 +94,18 @@ export async function loadResume() {
   }
 }
 
+export function onResumeChange(callback) {
+  if (globalThis.chrome?.runtime?.id && globalThis.chrome.storage?.onChanged) {
+    globalThis.chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === 'local' && Object.hasOwn(changes, RESUME_KEY)) callback()
+    })
+  } else {
+    window.addEventListener('storage', event => {
+      if (event.key === `jdagent:${RESUME_KEY}`) callback()
+    })
+  }
+}
+
 export async function saveResume(resume) {
   const payload = {
     text: String(resume.text ?? '').trim(),

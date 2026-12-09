@@ -7,6 +7,7 @@ import {
   loadLastJd,
   loadResume,
   loadSettings,
+  onResumeChange,
   saveLastJd,
   saveResume,
   saveSettings,
@@ -17,6 +18,7 @@ import { listModels, originPattern, testConnection, testVision, transcribeImage 
 import { ANGLES, TRANSCRIBE_PROMPT } from './src/core/prompt.js'
 import { clearSavedView, loadSavedView, saveView } from './src/core/viewStore.js'
 import { resolveCandidateName, checkCandidateIdentity } from './src/core/identity.js'
+import { mountTechnicalMatch } from './src/technicalMatchPanel.js'
 
 const $ = (id) => document.getElementById(id)
 const esc = (value) =>
@@ -51,6 +53,7 @@ const state = {
 
 let toastTimer = 0
 let saveJdTimer = 0
+let refreshTechnicalMatch = () => {}
 
 init()
 
@@ -81,6 +84,24 @@ async function init() {
   } catch (error) {
     /* 恢复失败不影响正常使用 */
   }
+
+  refreshTechnicalMatch = mountTechnicalMatch({
+    card: $('technicalMatchCard'),
+    getInput: () => ({
+      jd: state.page.technicalJd ?? state.jd,
+      resume: state.resume?.text || '',
+      pending: state.readPending || state.reading || !!state.readError,
+      truncated: !!state.page.readMeta && (typeof state.page.technicalJd !== 'string' || state.page.technicalJdTruncated === true),
+    }),
+  })
+  onResumeChange(async () => {
+    const resume = await loadResume()
+    if (resume?.text === state.resume?.text && resume?.fileName === state.resume?.fileName) return
+    state.resume = resume
+    if (state.resumeEditing) refreshTechnicalMatch()
+    else renderResume()
+    renderResumeInfo()
+  })
 
   state.lastSavedJd = state.jd
   state.style = state.settings.style || '亲和真诚'
@@ -202,6 +223,7 @@ function currentSettingsFromForm() {
 /* ---------------- 简历 ---------------- */
 
 function renderResume() {
+  refreshTechnicalMatch()
   const card = $('resumeCard')
   if (state.resumeEditing) {
     const text = state.resume ? state.resume.text : ''
@@ -228,7 +250,7 @@ function renderResume() {
           <button class="link" type="button" data-action="edit-resume">直接粘贴文本</button>
         </div>
       </div>
-      <p class="tip">简历只保存在本机浏览器，仅用于生成打招呼。</p>`
+      <p class="tip">简历保存在本机浏览器，可本地核对技术要求。</p>`
     bindResumeDrop()
     return
   }
@@ -326,6 +348,7 @@ function renderJd() {
 }
 
 function updateJdCount() {
+  refreshTechnicalMatch()
   const count = state.jd.length
   $('jdCount').textContent = count === 0 ? '0 字' : `${count.toLocaleString('zh-CN')} 字 · ${hanziCount(state.jd)} 汉字`
 }
@@ -354,8 +377,8 @@ function scheduleSaveJd() {
 function viewSnapshot() {
   if (state.generation) {
     const run = state.generation
-    if (!run.results.length) return { ...run.previous, jd: state.jd, savedAt: Date.now() }
-    return { jd: state.jd, jdAtGeneration: run.jd, anchors: run.anchors, page: run.page, results: run.results, savedAt: Date.now() }
+    if (!run.results.length) return { ...run.previous, jd: state.jd, page: state.page, savedAt: Date.now() }
+    return { jd: state.jd, jdAtGeneration: run.jd, anchors: run.anchors, page: state.page, results: run.results, savedAt: Date.now() }
   }
   return {
     jd: state.jd,
@@ -391,6 +414,7 @@ function updateJdPresentation() {
 }
 
 function renderReadPreview() {
+  refreshTechnicalMatch()
   const meta = state.page?.readMeta
   const show = !!meta || state.readPending || !!state.readError
   $('pageReadPreview').classList.toggle('hidden', !show)
@@ -449,11 +473,12 @@ async function readPage(candidateId) {
       state.readPending = false
       state.readError = ''
       state.readCandidates = []
-      state.page = { ...result.page, candidates: undefined }
-      setJd(result.page.jd, { fromPage: true })
+      const { jd, candidates, ...page } = result.page
+      state.page = page
+      setJd(jd, { fromPage: true })
       renderReadPreview()
       persistView()
-      $('jdCard').scrollIntoView({ behavior: 'smooth', block: 'start' })
+      $('viewMain').scrollTop = 0
       toast('已读取所选职位并筛选内容，请核对预览')
     } else {
       state.readCandidates = result.page?.candidates || []
@@ -603,7 +628,10 @@ function renderSettings() {
     })
     row.appendChild(button)
   }
+  renderResumeInfo()
+}
 
+function renderResumeInfo() {
   const resumeInfo = state.resume
     ? `${(state.settings.name || guessName(state.resume.text) || '简历')} · ${state.resume.text.length.toLocaleString('zh-CN')} 字`
     : '未上传简历'
@@ -866,7 +894,7 @@ async function onGenerate() {
   }
 
   setBusy(true)
-  state.generation = { previous: viewSnapshot(), jd: state.jd, page: { ...state.page }, anchors: null, results: [] }
+  state.generation = { previous: viewSnapshot(), jd: state.jd, anchors: null, results: [] }
   const previousResults = state.results
   const previousAnchors = state.anchors
   const jdUsed = state.jd

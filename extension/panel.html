@@ -44,6 +44,23 @@
           <span class="banner-arrow">→</span>
         </button>
 
+        <section class="card tech-match" id="technicalMatchCard" aria-labelledby="technicalMatchTitle">
+          <div class="card-head">
+            <h2 class="card-title" id="technicalMatchTitle">技术要求匹配度</h2>
+            <button class="link tech-match-retry" type="button" hidden>重新核对</button>
+          </div>
+          <div class="tech-match-summary" role="status">
+            <p class="tech-match-score"></p>
+            <p class="tech-match-gap"></p>
+            <p class="tech-match-status"></p>
+            <p class="tech-match-coverage"></p>
+          </div>
+          <details class="tech-match-details" hidden>
+            <summary>查看要求与原文证据</summary>
+            <div class="tech-match-items"></div>
+          </details>
+        </section>
+
         <section class="card" id="resumeCard"></section>
 
         <section class="card jd-card" id="jdCard">
@@ -195,7 +212,7 @@
           </div>
         </section>
 
-        <p class="version">JD 打招呼助手 v1.7.1 · 只生成文字，不会替你发送消息</p>
+        <p class="version">JD 打招呼助手 v1.7.2 · 只生成文字，不会替你发送消息</p>
       </main>
 
       <div class="toast hidden" id="toast"></div>

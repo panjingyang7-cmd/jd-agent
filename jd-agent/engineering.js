@@ -89,7 +89,7 @@ export function extractRequirements(jd) {
 }
 
 /** A stack list is not proof of a project action. Keep roles and project boundaries with every quote. */
-export function extractEngineeringFacts(resume, { includeProvenance = false } = {}) {
+export function extractEngineeringFacts(resume, { includeProvenance = false, matchTechnicalLine } = {}) {
   let section = 'unknown', project = '', role = '', roleEvidence = ''
   const facts = []
   for (const { index, text, evidence } of engineeringUnits(resume)) {
@@ -108,7 +108,7 @@ export function extractEngineeringFacts(resume, { includeProvenance = false } = 
     const tasks = TASKS.filter(task => task.terms.test(text))
     const listed = /^(?:技术栈|技能|技术能力)\s*[:：]|^(?:熟悉|掌握|了解|学习过)/.test(text)
     const hasAction = actionPattern.test(text) || (includeProvenance && englishAction.test(text))
-    if (!technologies.length && !tasks.length && !hasAction && !(includeProvenance && (section === 'skills' || listed))) continue
+    if (!technologies.length && !tasks.length && !hasAction && !(includeProvenance && (section === 'skills' || listed || matchTechnicalLine?.(text)))) continue
     const awareness = /仅了解|了解|学习过|尚未实践|未实践|未使用|没有.*经验/.test(text)
     const actual = !listed && !awareness && section !== 'skills' && hasAction
     const strength = actual ? 'project' : awareness ? 'awareness' : 'listed'

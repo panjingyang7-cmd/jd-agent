@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { extractEngineeringFacts } from '../extension/src/core/engineering.js'
 import { assessTechnicalMatch } from '../extension/src/core/technicalMatch.js'
+import { parseTechnicalRequirements } from '../extension/src/core/technicalRequirements.js'
+import { evidenceQuery, keywordCandidates, matchCriterionLines } from '../extension/src/core/technicalRetrieval.js'
 
 const provenance = resume => extractEngineeringFacts(resume, { includeProvenance: true })
 const role = '项目角色：\n参与'
@@ -166,4 +168,44 @@ test('unavailable, missing or incomplete inputs fail closed, including duplicate
   assert.equal(incomplete.highMatch, true)
   assert.equal(incomplete.recommend, false)
   assert.equal(assess([item], rows).recommend, true)
+})
+
+test('a ranked direct quote cannot hide adverse evidence outside the top three for a hard condition', () => {
+  const java = criterion('java')
+  const all = provenance('## 项目经历\n### 水杉\n- 本人使用 Java 实现项目功能。\n- 本人使用 Java 实现项目接口。\n- 本人使用 Java 实现项目后端。\n### 梧桐\n- 本人从未使用 Java。')
+  const result = assess([java], [[java.id, all.slice(0, 3)]], { hardEvidence: all })
+  assert.equal(result.recommend, false)
+  assert.equal(result.hardGaps[0].reason, 'conflicting-evidence')
+  assert.deepEqual(result.hardGaps[0].evidence.map(item => item.project), ['水杉', '梧桐'])
+  const onlyDenial = assess([java], [[java.id, []]], { hardEvidence: all.slice(-1) })
+  assert.equal(onlyDenial.hardGaps[0].status, 'unmet')
+  assert.equal(onlyDenial.hardGaps[0].evidence[0].project, '梧桐')
+  const onlyPositiveOutsideRanking = assess([java], [[java.id, []]], { hardEvidence: all.slice(0, 3) })
+  assert.equal(onlyPositiveOutsideRanking.hardGaps[0].status, 'missing')
+})
+
+test('keyword fallback can retrieve native-language aliases for the same technical requirement', () => {
+  const parsed = parseTechnicalRequirements('任职要求：\n必须熟悉 RAG。')
+  const all = provenance('## 技能\n掌握检索增强生成。')
+  const rankings = keywordCandidates(parsed.requirements.map(evidenceQuery), all.map(fact => ({ id: fact.id, text: fact.evidence })))
+  assert.deepEqual(rankings.get(parsed.requirements[0].id), [all[0].id])
+})
+
+test('hard technology denials without an engineering verb can be extracted in either language', () => {
+  const java = criterion('java')
+  for (const quote of ['本人没有 Java 项目经验。', 'I have no Java project experience.', 'I have no Java experience.']) {
+    const all = extractEngineeringFacts(project(`- ${quote}`), { includeProvenance: true, matchTechnicalLine: matchCriterionLines([java]) })
+    assert.equal(assess([java], [[java.id, all]]).hardGaps[0].status, 'unmet', quote)
+  }
+})
+
+test('an ambiguous soft evidence row is worth zero and does not mask satisfied hard requirements', () => {
+  const criteria = Array.from({ length: 10 }, (_, index) => criterion(`row-${index}`,
+    [index === 9 ? 'Java' : 'FastAPI'], 'project', { hard: index === 0 }))
+  const teamOnly = provenance(project('- 团队使用 Java 实现接口。'))
+  const rows = criteria.map((item, index) => [item.id, index === 9 ? teamOnly : facts])
+  const result = assess(criteria, rows)
+  assert.equal(result.score, 90)
+  assert.equal(result.counts.unverified, 1)
+  assert.equal(result.recommend, true)
 })

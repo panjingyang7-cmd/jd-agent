@@ -16,7 +16,7 @@ const PRODUCTION = /生产(?:环境|部署)|线上(?:环境|服务)|上线|\b(?:
 const PRODUCTION_ACTION = /(?:部署|上线|发布)(?:到|至|在|于)\s*(?:正式)?(?:生产环境|线上(?:环境|服务))|在(?:正式)?(?:生产环境|线上(?:环境|服务))(?:中)?\s*(?:已|实际)?(?:部署|上线|运行|运维|维护|排障)|(?:已|成功)(?:正式)?上线(?=了|并|后|$)|^(?:i\s+(?:(?:have|successfully|personally)\s+)*)?(?:deployed|released|launched|operated|ran|maintained)\b[^.;,]{0,90}\b(?:to|in|on)\s+(?:the\s+)?(?:production|live systems?)\b/i
 const SANDBOX = /测试环境|预发环境|开发环境|模拟|演练|仿真|\b(?:staging|sandbox|simulation|mock|test environment)\b/i
 const TRAINING = /课堂|培训|练习|实验课|\b(?:training exercise|tutorial|classroom|practice exercise)\b/i
-const DENIAL = /(?:尚未|从未|未曾|未(?:直接|实际|在|将|使用|参与|部署|接触|做过|开发|实现|上线|负责|具备)|没有[^。；，]{0,18}(?:经验|用过|使用|接触|部署|实践|参与)|不(?:具备|熟悉|掌握|曾|会)(?!仅)|无(?:项目|实操|生产|相关)[^。；，]{0,12}经验)|\b(?:never|did not|have not|haven't|no (?:project|production|hands-on|experience)|not familiar with)\b/i
+const DENIAL = /(?:尚未|从未|未曾|未(?:直接|实际|在|将|使用|参与|部署|接触|做过|开发|实现|上线|负责|具备)|没有[^。；，]{0,18}(?:经验|用过|使用|接触|部署|实践|参与)|不(?:具备|熟悉|掌握|曾|会)(?!仅)|无(?:项目|实操|生产|相关)[^。；，]{0,12}经验)|\b(?:never|did not|have not|haven't|no (?:project|production|hands-on|experience)|not familiar with)\b|\bno\b[^.;,]{0,40}\b(?:(?:project|production|hands-on|practical)\s+)?experience\b/i
 const IMPLICIT_DENIAL = /^(?:尚未|从未|未)(?:曾|实际|直接|在项目中|在生产环境(?:中)?)?(?:使用|部署|实践|做过|上线)(?:过|到生产环境|在生产环境中)?$|\b(?:never|did not|have not) (?:used? it|deploy(?:ed)? it|worked with it)\b/i
 
 const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -87,25 +87,33 @@ function judgeExcerpt(fact, { depth, terms, actions, qualifiers }, clause, follo
   return result('unverified', projectAction ? 'unclear-personal-role' : 'mention-only')
 }
 
-function judgeAlternative(alternative, facts) {
-  const results = facts.flatMap(fact => {
+function judgeEvidence(alternative, facts) {
+  return facts.flatMap(fact => {
     const clauses = normalize(fact.evidence).split(/[。！？；;，,]|\.(?=\s|$)|但是|但|并(?:且)?(?=将|使用|采用|通过|负责|用|在|部署|实现|接入|开发)|\b(?:but|however|whereas|and(?=\s+(?:i\b|used|deployed|maintained|implemented)))\b/i).map(clause => clause.trim()).filter(Boolean)
     return clauses.map((clause, index) => judgeExcerpt(fact, alternative, clause, clauses[index + 1])).filter(Boolean)
   })
+}
+
+function judgeAlternative(alternative, facts, hardEvidence) {
+  const results = judgeEvidence(alternative, facts)
   const direct = results.find(result => result.status === 'direct')
-  const unmet = results.find(result => result.status === 'unmet')
-  if (direct && unmet) return { status: 'unverified', reason: 'conflicting-evidence', evidence: [direct.evidence, unmet.evidence] }
+  // Scan exact hard-condition quotes outside the ranking for adverse evidence.
+  // A positive hit outside top K can establish a conflict with a denial, but earns no credit.
+  const hardChecks = judgeEvidence(alternative, hardEvidence)
+  const unmet = results.find(result => result.status === 'unmet') ?? hardChecks.find(result => result.status === 'unmet')
+  const contradiction = unmet && (direct ?? hardChecks.find(result => result.status === 'direct'))
+  if (contradiction) return { status: 'unverified', reason: 'conflicting-evidence', evidence: [contradiction.evidence, unmet.evidence] }
   const best = direct || unmet || results.find(result => result.status === 'partial') || results[0]
   return best ? { ...best, evidence: [best.evidence] } : { status: 'missing', reason: 'no-matching-excerpt', evidence: [] }
 }
 
-function judgeRequirement(requirement, facts) {
+function judgeRequirement(requirement, facts, hardEvidence) {
   const alternatives = Array.isArray(requirement.alternatives) ? requirement.alternatives.map(compile) : []
   if (alternatives.length === 0 || alternatives.some(alternative => !alternative)) {
     return { status: 'unverified', reason: 'ambiguous-criterion', evidence: [] }
   }
   if (!Array.isArray(facts)) return { status: 'unverified', reason: 'retrieval-incomplete', evidence: [] }
-  const results = alternatives.map(alternative => judgeAlternative(alternative, facts))
+  const results = alternatives.map(alternative => judgeAlternative(alternative, facts, requirement.section === 'requirements' && requirement.hard === true ? hardEvidence : []))
   return results.find(result => result.status === 'direct')
     || results.find(result => result.status === 'partial')
     || results.find(result => result.status === 'unverified')
@@ -120,7 +128,7 @@ function displayScore(score) {
 }
 
 /** Input alternatives use OR. The JD parser supplies separate rows for AND and unique criterion IDs. */
-export function assessTechnicalMatch({ requirements = [], candidates = new Map(), resumeAvailable = false, scopeComplete = false, retrieval = 'unavailable' } = {}) {
+export function assessTechnicalMatch({ requirements = [], candidates = new Map(), resumeAvailable = false, scopeComplete = false, retrieval = 'unavailable', hardEvidence = [] } = {}) {
   const empty = { retrieval, score: null, displayScore: null, highMatch: false, recommend: false, required: [], preferred: [], duties: [], hardGaps: [],
     counts: Object.fromEntries(STATES.map(status => [status, 0])) }
   if (!resumeAvailable) return { ...empty, reason: 'no-resume' }
@@ -131,7 +139,7 @@ export function assessTechnicalMatch({ requirements = [], candidates = new Map()
   }
 
   const evaluated = parsed.map(item => ({ id: item.id, text: item.text, section: item.section, hard: item.section === 'requirements' && item.hard === true,
-    ...judgeRequirement(item, candidates.get(item.id)) }))
+    ...judgeRequirement(item, candidates.get(item.id), hardEvidence) }))
   const required = evaluated.filter(item => item.section === 'requirements')
   const preferred = evaluated.filter(item => item.section === 'preferred')
   const duties = evaluated.filter(item => item.section === 'duties')
@@ -143,7 +151,7 @@ export function assessTechnicalMatch({ requirements = [], candidates = new Map()
   const max = required.length * 2
   const score = points * 100 / max
   const highMatch = points * 5 > max * 4
-  const complete = scopeComplete === true && counts.unverified === 0
+  const complete = scopeComplete === true && !required.some(item => ['retrieval-incomplete', 'ambiguous-criterion'].includes(item.reason))
   return { retrieval, score, displayScore: displayScore(score), highMatch, recommend: highMatch && complete && hardGaps.length === 0,
     reason: complete ? 'scored' : 'confirmed-scope-only', required, preferred, duties, hardGaps, counts }
 }

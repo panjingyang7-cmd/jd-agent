@@ -1,7 +1,6 @@
 /** Run BGE-M3 in isolated Chromium using only locally supplied, pinned assets. */
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { createHash } from 'node:crypto'
 import { once } from 'node:events'
 import { createReadStream } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
@@ -10,6 +9,7 @@ import { basename, join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { connect } from '../dev/cdp.mjs'
+import { checkBgeAssets, modelFiles, runtimeFiles, runtimeVersions } from './bge-assets.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const [modelDir, modules] = process.argv.slice(2).map(path => resolve(path))
@@ -19,41 +19,23 @@ const reportPath = join(build, 'bge-browser-probe.json')
 await mkdir(build, { recursive: true })
 await rm(reportPath, { force: true })
 
-const modelFiles = {
-  'model_quantized.onnx': '16de7ea1146ca427e14938ec3e9abfdcaff0e6ac76434cd693ac35d761250bcb',
-  'tokenizer.json': '249df0778f236f6ece390de0de746838ef25b9d6954b68c2ee71249e0a9d8fd4',
-  'tokenizer_config.json': 'b87c8703482b0300d3da30e201519aa641f6a450f5eb5bf1e624afbf70c74d80',
-}
-const runtimeVersions = { 'onnxruntime-web': '1.22.0', '@huggingface/tokenizers': '0.2.0' }
-const runtimeFiles = [
-  'onnxruntime-web/dist/ort.wasm.min.mjs',
-  'onnxruntime-web/dist/ort-wasm-simd-threaded.mjs',
-  'onnxruntime-web/dist/ort-wasm-simd-threaded.wasm',
-  '@huggingface/tokenizers/dist/tokenizers.min.mjs',
-]
 const assets = new Map()
 async function addAsset(url, path, contentType) {
   const bytes = (await stat(path)).size
   assets.set(url, { path, bytes, contentType })
   return bytes
 }
+await checkBgeAssets(modelDir, modules)
 let modelBytes = 0, runtimeBytes = 0
-for (const [name, expected] of Object.entries(modelFiles)) {
-  const path = join(modelDir, name)
-  const hash = createHash('sha256')
-  for await (const chunk of createReadStream(path)) hash.update(chunk)
-  assert.equal(hash.digest('hex'), expected, `Unexpected BGE-M3 asset ${name}`)
-  modelBytes += await addAsset(`/${name}`, path, name.endsWith('.json') ? 'application/json' : 'application/octet-stream')
+for (const name of Object.keys(modelFiles)) {
+  modelBytes += await addAsset(`/${name}`, join(modelDir, name), name.endsWith('.json') ? 'application/json' : 'application/octet-stream')
 }
-for (const [pkg, version] of Object.entries(runtimeVersions)) {
-  assert.equal(JSON.parse(await readFile(join(modules, pkg, 'package.json'), 'utf8')).version, version, `Unexpected runtime package ${pkg}`)
-}
-for (const path of runtimeFiles) {
+for (const path of Object.keys(runtimeFiles)) {
   runtimeBytes += await addAsset(`/${basename(path)}`, join(modules, path), path.endsWith('.wasm') ? 'application/wasm' : 'text/javascript')
 }
 await addAsset('/probe.mjs', join(root, 'dev/bge-browser-probe.mjs'), 'text/javascript')
 await addAsset('/technical-matching-probe.json', join(root, 'examples/technical-matching-probe.json'), 'application/json')
-for (const name of ['engineering.js', 'identity.js', 'jd.js', 'technicalMatch.js', 'technicalRequirements.js']) {
+for (const name of ['bgeModel.js', 'engineering.js', 'identity.js', 'jd.js', 'technicalMatch.js', 'technicalRequirements.js', 'technicalRetrieval.js']) {
   await addAsset(`/core/${name}`, join(root, 'extension/src/core', name), 'text/javascript')
 }
 

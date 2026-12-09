@@ -12,10 +12,10 @@
       "data-cleanup": "使用 Pandas 清洗"
     },
     "queries": [
-      { "source": "必须有 Java 项目经验。", "section": "requirements", "hard": true, "gold": [], "confusable": ["java-awareness", "javascript-project"] },
-      { "source": "必须有 PostgreSQL production deployment experience.", "section": "requirements", "hard": true, "gold": ["postgres-production"], "confusable": [] },
-      { "source": "熟练使用 FastAPI。", "section": "requirements", "hard": false, "gold": ["fastapi-project"], "confusable": [] },
-      { "source": "Redis 缓存实操优先。", "section": "preferred", "hard": false, "gold": ["redis-project"], "confusable": [] }
+      { "source": "必须有 Java 项目经验。", "section": "requirements", "hard": true, "gold": [], "confusable": ["java-awareness", "javascript-project"], "alternatives": [{ "terms": ["Java"], "depth": "project" }], "expected": "unmet" },
+      { "source": "必须有 PostgreSQL production deployment experience.", "section": "requirements", "hard": true, "gold": ["postgres-production"], "confusable": [], "alternatives": [{ "terms": ["PostgreSQL", "Postgres"], "depth": "production", "actions": ["部署", "deployed"] }], "expected": "direct" },
+      { "source": "熟练使用 FastAPI。", "section": "requirements", "hard": false, "gold": ["fastapi-project"], "confusable": [], "alternatives": [{ "terms": ["FastAPI"], "depth": "knowledge" }], "expected": "direct" },
+      { "source": "Redis 缓存实操优先。", "section": "preferred", "hard": false, "gold": ["redis-project"], "confusable": [], "alternatives": [{ "terms": ["Redis"], "depth": "project", "actions": ["缓存", "cached"] }], "expected": "direct" }
     ]
   },
   {
@@ -31,9 +31,9 @@
       "websocket-monitor": "通过 WebSocket 输出实时指标"
     },
     "queries": [
-      { "source": "Must have implemented recovery of expired job leases.", "section": "requirements", "hard": true, "gold": ["lease-recovery"], "confusable": ["session-recovery"] },
-      { "source": "Must have production experience with Oracle.", "section": "requirements", "hard": true, "gold": [], "confusable": ["oracle-awareness", "postgres-project"] },
-      { "source": "Hands-on request validation with Pydantic.", "section": "preferred", "hard": false, "gold": ["pydantic-project"], "confusable": [] }
+      { "source": "Must have implemented recovery of expired job leases.", "section": "requirements", "hard": true, "gold": ["lease-recovery"], "confusable": ["session-recovery"], "alternatives": [{ "terms": ["租约", "lease", "leases"], "depth": "project", "actions": ["恢复", "recovered"], "qualifiers": [["失效", "过期", "expired"]] }], "expected": "direct" },
+      { "source": "Must have production experience with Oracle.", "section": "requirements", "hard": true, "gold": [], "confusable": ["oracle-awareness", "postgres-project"], "alternatives": [{ "terms": ["Oracle", "甲骨文数据库"], "depth": "production" }], "expected": "unmet" },
+      { "source": "Hands-on request validation with Pydantic.", "section": "preferred", "hard": false, "gold": ["pydantic-project"], "confusable": [], "alternatives": [{ "terms": ["Pydantic"], "depth": "project", "actions": ["校验", "validated"], "qualifiers": [["请求", "request"]] }], "expected": "direct" }
     ]
   }
 ]

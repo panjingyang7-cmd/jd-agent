@@ -53,7 +53,7 @@ for (const path of runtimeFiles) {
 }
 await addAsset('/probe.mjs', join(root, 'dev/bge-browser-probe.mjs'), 'text/javascript')
 await addAsset('/technical-matching-probe.json', join(root, 'examples/technical-matching-probe.json'), 'application/json')
-for (const name of ['engineering.js', 'identity.js', 'jd.js']) {
+for (const name of ['engineering.js', 'identity.js', 'jd.js', 'technicalMatch.js']) {
   await addAsset(`/core/${name}`, join(root, 'extension/src/core', name), 'text/javascript')
 }
 

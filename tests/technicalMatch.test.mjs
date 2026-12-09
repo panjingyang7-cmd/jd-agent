@@ -1,0 +1,169 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { extractEngineeringFacts } from '../extension/src/core/engineering.js'
+import { assessTechnicalMatch } from '../extension/src/core/technicalMatch.js'
+
+const provenance = resume => extractEngineeringFacts(resume, { includeProvenance: true })
+const role = '项目角色：\n参与'
+function project(text, roleField = role) {
+  return `## 项目经历\n### 虚构预约服务\n${roleField}\n${text}`
+}
+
+function criterion(id, terms = ['Java'], depth = 'project', options = {}) {
+  return { id, text: `虚构条件 ${id}`, section: 'requirements', hard: true, alternatives: [{ terms, depth }], ...options }
+}
+
+function assess(requirements, rows, options = {}) {
+  return assessTechnicalMatch({ requirements, candidates: new Map(rows), resumeAvailable: true, scopeComplete: true, retrieval: 'hybrid', ...options })
+}
+
+function judge(requirement, resume) {
+  return assess([requirement], [[requirement.id, provenance(resume)]]).required[0]
+}
+
+test('exact tech names and aliases distinguish Java from JavaScript and share the original project evidence', () => {
+  const java = criterion('java')
+  assert.equal(judge(java, project('- 使用 JavaScript 实现预约界面。')).status, 'missing')
+  assert.equal(judge(java, project('- 使用 Spring Java SDK 实现接口。')).status, 'direct')
+  const go = criterion('golang', ['Go', 'Golang'])
+  assert.equal(judge(go, project('- I deployed an API to production and watched it go live.')).status, 'missing')
+  assert.equal(judge(go, project('- I implemented an API using Go.')).status, 'direct')
+  assert.equal(judge(go, project('- I implemented an API using golang.')).status, 'direct')
+  const database = criterion('postgres', ['PostgreSQL', 'Postgres', '数据库甲'])
+  assert.equal(judge(database, project('- 使用数据库甲实现预约查询接口。')).status, 'direct')
+  const result = judge(database, project('- 参与开发预约队列，通过\nPostgres 持久化任务并支持 Worker 领取。'))
+  assert.equal(result.status, 'direct')
+  assert.equal(result.evidence[0].quote, '参与开发预约队列，通过\nPostgres 持久化任务并支持 Worker 领取。')
+  assert.equal(result.evidence[0].roleEvidence, role)
+  assert.equal(result.evidence[0].source, 'project')
+  assert.equal(result.evidence[0].project, '虚构预约服务')
+})
+
+test('skill claims and project evidence cannot meet a production requirement without deployment scope', () => {
+  const database = criterion('prod', ['PostgreSQL'], 'production')
+  assert.equal(judge(database, '## 技能\n- 熟悉 PostgreSQL。').status, 'partial')
+  assert.equal(judge(database, project('- 使用 PostgreSQL 实现接口。')).status, 'partial')
+  assert.equal(judge(database, project('- 使用 PostgreSQL 在测试环境模拟生产环境部署。')).status, 'partial')
+  assert.equal(judge(database, project('- 计划将 PostgreSQL 部署到生产环境。')).status, 'unverified')
+  assert.equal(judge(database, project('- 参与将 PostgreSQL 部署到生产环境。')).status, 'direct')
+  assert.equal(judge(database, project('- 未将 PostgreSQL 部署到生产环境。')).status, 'unmet')
+  assert.equal(judge(database, project('- I deployed PostgreSQL to production.')).status, 'direct')
+  for (const quote of [
+    '同事在生产环境部署 PostgreSQL。',
+    '后端团队已把 PostgreSQL 部署到生产环境。',
+    '我司在生产环境部署 PostgreSQL。',
+    '我参与 PostgreSQL 上线筹备。',
+    '拟部署 PostgreSQL 到生产环境。',
+    '使用 PostgreSQL 维护生产环境接口，实际只在测试环境运行。',
+    '使用 PostgreSQL 开发生产环境监控界面。',
+    '使用 PostgreSQL 并将 MySQL 部署到生产环境。',
+    '参与编写已上线服务的 PostgreSQL 测试脚本。',
+    '在生产环境部署 PostgreSQL，实际由平台组执行。',
+    'I wrote a guide that described how coworkers deployed PostgreSQL to production.',
+  ]) {
+    const result = assess([database], [[database.id, provenance(project(`- ${quote}`))]])
+    assert.notEqual(result.required[0].status, 'direct', quote)
+    assert.equal(result.recommend, false, quote)
+  }
+  assert.equal(judge(database, project('- 在生产环境部署 PostgreSQL。', '项目角色：负责需求协调与交付验收')).status, 'unverified')
+})
+
+test('negated, conflicting or other-owned work cannot satisfy an exact project criterion', () => {
+  const java = criterion('java')
+  assert.equal(judge(java, '## 技能\n- 熟悉 Java，未在项目中使用。').status, 'unmet')
+  assert.equal(judge(java, project('- 我熟悉 Java, but never used it in a project. 实现 API。')).status, 'unmet')
+  assert.equal(judge(java, project('- Java 后端接口由后端团队实现。')).reason, 'other-owner')
+  assert.equal(judge(java, project('- 团队使用 Java 实现后端接口。')).status, 'unverified')
+  assert.equal(judge(java, project('- 使用 Java 实现后端接口。', '项目角色：未参与开发')).status, 'unverified')
+  assert.equal(judge(java, project('- I implemented a service using Java.')).status, 'direct')
+  const training = judge(java, '## 教育背景\n### 虚构高校\n- 本人在培训中使用 Java 编写练习。')
+  assert.equal(training.status, 'unverified')
+  assert.equal(training.evidence[0].source, 'other')
+  assert.equal(training.evidence[0].project, '')
+  assert.equal(judge(java, project('- 未在生产环境使用 Java 接口。')).status, 'unverified')
+  const conflicting = judge(java, project('- 使用 Java 实现接口。\n- 尚未在项目中使用 Java。'))
+  assert.equal(conflicting.reason, 'conflicting-evidence')
+  assert.equal(conflicting.evidence.length, 2)
+})
+
+test('provenance is opt-in and its role text stays within the original project', () => {
+  const resume = project('- 使用 Java 实现接口。\n### 虚构通知工具\n- 使用 Java 校验通知。')
+  const [first, second] = provenance(resume).filter(item => item.evidence.includes('Java'))
+  assert.equal(first.roleEvidence, role)
+  assert.equal(second.roleEvidence, '')
+  assert.ok(extractEngineeringFacts(resume).every(item => !Object.hasOwn(item, 'roleEvidence') && !Object.hasOwn(item, 'source')))
+})
+
+test('a bilingual action qualifier and its scope must be established in one candidate project', () => {
+  const recovery = criterion('lease', [], 'project', { alternatives: [
+    { terms: ['租约', 'lease', 'leases'], depth: 'project', actions: ['恢复', 'recovered'], qualifiers: [['失效', '过期', 'expired']] },
+  ] })
+  assert.equal(judge(recovery, project('- 实现租约失效后的任务恢复，\n拒绝旧 Worker 的提交。')).status, 'direct')
+  const isolated = project('- 开发租约状态接口。\n### 虚构会话项目\n项目角色：负责人\n- 实现过期会话恢复。')
+  assert.equal(judge(recovery, isolated).status, 'partial')
+  assert.equal(judge(recovery, project('- 使用租约管理接口。\n- 恢复失效任务。')).status, 'partial')
+})
+
+const facts = provenance(project('- 使用 PostgreSQL 实现任务接口。\n- 使用 FastAPI 校验接口。'))
+function scenario(total, direct, missing, overrides = {}) {
+  const requirements = Array.from({ length: total }, (_, i) => criterion(`required-${i}`, i < direct ? ['FastAPI'] : ['Java'], 'project', { hard: i === total - 1 }))
+  const rows = requirements.map((item, i) => [item.id, i < direct ? facts : i === total - 1 ? missing : []])
+  return assess(requirements, rows, overrides)
+}
+
+test('strict unrounded threshold handles 80, below, above, and points near display rounding', () => {
+  const exact = scenario(5, 4, [])
+  assert.deepEqual([exact.score, exact.displayScore, exact.highMatch, exact.recommend], [80, '80', false, false])
+  assert.equal(scenario(5, 3, []).highMatch, false)
+  // A structured item can refer to independent abilities in the same technology.
+  const items = Array.from({ length: 333 }, (_, i) => criterion(`point-${i}`, ['FastAPI'], 'project', { hard: i < 266 }))
+  const rows = items.map((item, i) => [item.id, i < 266 ? facts : i === 266 ? provenance('## 技能\n熟悉 FastAPI。') : []])
+  const high = assess(items, rows)
+  assert.equal(high.highMatch && high.recommend, true)
+  assert.ok(Number(high.displayScore) > 80)
+  const lower = scenario(332, 265, provenance('## 技能\n熟悉 Java。'))
+  assert.ok(Number(lower.displayScore) < 80)
+})
+
+test('high score preserves hard gaps for partial, missing, denied and unverified evidence', () => {
+  const incomplete = scenario(10, 9, undefined)
+  for (const [source, status] of [
+    [[], 'missing'],
+    [provenance('## 技能\n熟悉 Java，参与过学习。'), 'partial'],
+    [provenance(project('- 尚未在项目中使用 Java。')), 'unmet'],
+    [provenance(project('- Java 服务由同事实现。')), 'unverified'],
+    [undefined, 'unverified'],
+  ]) {
+    const result = scenario(10, 9, source)
+    assert.equal(result.highMatch, true)
+    assert.equal(result.recommend, false)
+    assert.equal(result.hardGaps[0].status, status)
+  }
+  assert.equal(incomplete.score, 90)
+  assert.equal(incomplete.reason, 'confirmed-scope-only')
+})
+
+test('explicit alternatives count once and bonus/duty evidence stays outside coverage', () => {
+  const alternatives = { alternatives: [{ terms: ['Java'], depth: 'project' }, { terms: ['FastAPI'], depth: 'project' }, { terms: ['PostgreSQL'], depth: 'project' }] }
+  const items = [criterion('or', [], 'project', alternatives), criterion('and'), criterion('bonus', [], 'project', { ...alternatives, section: 'preferred' }), criterion('duty', [], 'project', { ...alternatives, section: 'duties' })]
+  const result = assess(items, items.map(item => [item.id, facts]))
+  assert.equal(result.score, 50)
+  assert.equal(result.counts.direct, 1)
+  assert.equal(result.preferred[0].status, 'direct')
+  assert.equal(result.duties[0].status, 'direct')
+  assert.equal(result.hardGaps[0].id, 'and')
+})
+
+test('unavailable, missing or incomplete inputs fail closed, including duplicate criterion IDs', () => {
+  const item = criterion('api', ['FastAPI'])
+  const rows = [[item.id, facts]]
+  assert.equal(assess([item], rows, { resumeAvailable: false }).reason, 'no-resume')
+  assert.equal(assess([item], rows, { retrieval: 'unavailable' }).score, null)
+  assert.equal(assess([], []).reason, 'no-required-criteria')
+  assert.equal(assess([item, item], rows).reason, 'invalid-criteria')
+  const incomplete = assess([item], rows, { scopeComplete: false, retrieval: 'keyword' })
+  assert.equal(incomplete.retrieval, 'keyword')
+  assert.equal(incomplete.highMatch, true)
+  assert.equal(incomplete.recommend, false)
+  assert.equal(assess([item], rows).recommend, true)
+})

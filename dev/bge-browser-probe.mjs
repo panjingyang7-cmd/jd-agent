@@ -3,6 +3,7 @@ import * as ort from './ort.wasm.min.mjs'
 import { Tokenizer } from './tokenizers.min.mjs'
 import { extractEngineeringFacts } from './core/engineering.js'
 import { splitJd } from './core/jd.js'
+import { assessTechnicalMatch } from './core/technicalMatch.js'
 
 function requireThat(condition, message) {
   if (!condition) throw new Error(message)
@@ -90,15 +91,19 @@ async function runProbe() {
 
   async function compare() {
     const rows = []
+    const assessments = []
     for (const fixture of fixtures) {
-      const facts = extractEngineeringFacts(fixture.resume)
+      const facts = extractEngineeringFacts(fixture.resume, { includeProvenance: true })
+      const factByLabel = new Map()
       const evidence = []
       for (const [id, marker] of Object.entries(fixture.evidence)) {
         const matches = facts.filter(fact => fact.evidence.includes(marker))
         requireThat(matches.length === 1, `Expected one source quote for ${id}`)
+        factByLabel.set(id, matches[0])
         evidence.push({ id, vector: await encode(matches[0].evidence) })
       }
       const { sections } = splitJd(fixture.jd)
+      const fixtureRows = []
       for (const [index, query] of fixture.queries.entries()) {
         requireThat(sections[query.section].includes(query.source), `Source query missing from parsed ${query.section}`)
         const labels = [...query.gold, ...query.confusable]
@@ -111,22 +116,37 @@ async function runProbe() {
           const top = ranking.slice(0, 3)
           return [method, { top, hits: query.gold.filter(id => top.includes(id)).length, hardDistractorHits: query.hard ? query.confusable.filter(id => top.includes(id)).length : 0 }]
         }))
-        rows.push({ fixture: fixture.id, query: index + 1, goldCount: query.gold.length, methods })
+        fixtureRows.push({ fixture: fixture.id, query: index + 1, goldCount: query.gold.length, methods })
+      }
+      rows.push(...fixtureRows)
+
+      const requirements = fixture.queries.map((query, index) => ({ ...query, id: String(index + 1), text: query.source }))
+      const assess = (retrieval, select) => assessTechnicalMatch({ requirements, retrieval, scopeComplete: true, resumeAvailable: true,
+        candidates: new Map(requirements.map((item, index) => [item.id, select(fixtureRows[index])])) })
+      const allFacts = assess('hybrid', () => [...factByLabel.values()])
+      const allById = new Map([...allFacts.required, ...allFacts.preferred].map(item => [item.id, item.status]))
+      requireThat(requirements.every(item => allById.get(item.id) === item.expected), `Evidence classifier misses a complete-pool annotation in ${fixture.id}`)
+      for (const retrieval of Object.keys(fixtureRows[0].methods)) {
+        const result = assess(retrieval, row => row.methods[retrieval].top.map(id => factByLabel.get(id)))
+        const checks = [...result.required, ...result.preferred].map(item => ({ query: Number(item.id), status: item.status, reason: item.reason }))
+        const falseHardMatches = result.required.filter(item => item.hard && item.status === 'direct' && allById.get(item.id) !== 'direct').length
+        assessments.push({ fixture: fixture.id, retrieval, score: result.score, recommend: result.recommend,
+          falseHardMatches, falseRecommendations: Number(result.recommend && !allFacts.recommend), checks })
       }
     }
-    return rows
+    return { rows, assessments }
   }
 
   try {
-    const rows = await compare()
+    const result = await compare()
     const first = performance.now()
     const inputSize = { texts: tokenLengths.length, minTokens: Math.min(...tokenLengths), maxTokens: Math.max(...tokenLengths) }
     const repeat = await compare()
     const second = performance.now()
-    requireThat(JSON.stringify(rows) === JSON.stringify(repeat), 'Repeated retrieval changed the results')
+    requireThat(JSON.stringify(result) === JSON.stringify(repeat), 'Repeated retrieval changed the results')
     const externalResources = performance.getEntriesByType('resource').filter(entry => new URL(entry.name).origin !== location.origin).length
     requireThat(!externalResources && !blockedExternal.length, 'Observed an external resource or attempted request in the probe page')
-    return { inputSize, timingsMs: { readAndTokenizeSetup: Math.round(ready - start), loadSession: Math.round(loaded - ready), firstComparison: Math.round(first - loaded), repeatComparison: Math.round(second - first) }, externalResources, blockedExternal: blockedExternal.length, rows }
+    return { inputSize, timingsMs: { readAndTokenizeSetup: Math.round(ready - start), loadSession: Math.round(loaded - ready), firstComparison: Math.round(first - loaded), repeatComparison: Math.round(second - first) }, externalResources, blockedExternal: blockedExternal.length, ...result }
   } finally {
     await session.release()
   }

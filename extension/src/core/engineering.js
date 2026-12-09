@@ -18,6 +18,7 @@ const TASKS = [
 const TECHNOLOGIES = ['LangGraph', 'RAG', 'Function Calling', 'Pydantic', 'PostgreSQL', 'SKIP LOCKED', 'FastAPI', 'Python', 'Redis', 'MySQL', 'WebSocket', 'Milvus', 'BGE-M3', 'BGE Reranker', 'BM25', 'BERT', 'RagAS', 'Docker Compose', 'Docker', 'Linux', 'vLLM', 'Pandas', 'NumPy']
 const has = (text, term) => String(text).toLowerCase().includes(term.toLowerCase())
 const actionPattern = /参与|接入|实现|使用|通过|基于|构建|校验|设置|记录|检索|部署|接收|领取|恢复|分块|标注|评估|测试|整理|负责|保存|缓存|输出|回填|重排|精排|开发/
+const englishAction = /\b(?:used|built|implemented|deployed|developed|integrated|configured|launched|operated|validated|maintained)\b/i
 const roleOf = (text, fallback = '') => /参与|协助/.test(text) ? '参与' : /主导|牵头/.test(text) ? '主导' : /独立负责/.test(text) ? '独立负责' : /负责/.test(text) ? '负责' : fallback || '未明确'
 const itemPrefix = /^(?:[-*+]\s+|[•●▪·]\s*|\d+[.、)）]\s*)/
 const plainSection = /^(?:项目经历|项目经验|实习经历|工作经历|工作经验|专业技能|个人技能|技术能力|技能|教育背景|教育经历|自我评价|projects?|skills|education|(?:work )?experience)$/i
@@ -88,8 +89,8 @@ export function extractRequirements(jd) {
 }
 
 /** A stack list is not proof of a project action. Keep roles and project boundaries with every quote. */
-export function extractEngineeringFacts(resume) {
-  let section = 'unknown', project = '', role = ''
+export function extractEngineeringFacts(resume, { includeProvenance = false } = {}) {
+  let section = 'unknown', project = '', role = '', roleEvidence = ''
   const facts = []
   for (const { index, text, evidence } of engineeringUnits(resume)) {
     const heading = text.match(/^(#{1,6})\s+(.+)$/)
@@ -97,25 +98,27 @@ export function extractEngineeringFacts(resume) {
       const title = heading?.[2] ?? text
       if (!heading || heading[1].length <= 2) {
         section = /技能|能力|skill/i.test(title) ? 'skills' : /项目|实习|工作|project|experience/i.test(title) ? 'project' : 'other'
-        project = ''; role = ''
-      } else { project = title; role = '' }
+        project = ''; role = ''; roleEvidence = ''
+      } else { project = title; role = ''; roleEvidence = '' }
       continue
     }
-    if (roleLabel.test(text)) { role = roleOf(text); continue }
-    if (/^(?:项目|项目名称)\s*[:：]/.test(text)) { project = text.replace(/^.*?[:：]/, ''); section = 'project'; role = ''; continue }
+    if (roleLabel.test(text)) { role = roleOf(text); roleEvidence = evidence; continue }
+    if (/^(?:项目|项目名称)\s*[:：]/.test(text)) { project = text.replace(/^.*?[:：]/, ''); section = 'project'; role = ''; roleEvidence = ''; continue }
     const technologies = TECHNOLOGIES.filter(term => has(text, term))
     const tasks = TASKS.filter(task => task.terms.test(text))
-    if (!technologies.length && !tasks.length && !actionPattern.test(text)) continue
     const listed = /^(?:技术栈|技能|技术能力)\s*[:：]|^(?:熟悉|掌握|了解|学习过)/.test(text)
+    const hasAction = actionPattern.test(text) || (includeProvenance && englishAction.test(text))
+    if (!technologies.length && !tasks.length && !hasAction && !(includeProvenance && (section === 'skills' || listed))) continue
     const awareness = /仅了解|了解|学习过|尚未实践|未实践|未使用|没有.*经验/.test(text)
-    const actual = !listed && !awareness && section !== 'skills' && actionPattern.test(text)
+    const actual = !listed && !awareness && section !== 'skills' && hasAction
     const strength = actual ? 'project' : awareness ? 'awareness' : 'listed'
     const evidenceTasks = tasks.map(task => ({ id: task.id, label: task.label,
       groups: task.details.map(group => group.filter(term => has(text, term))),
       actions: task.actions.filter(term => has(text, term)) }))
       .filter(task => task.groups.every(group => group.length) && task.actions.length)
+    const source = section === 'skills' || section === 'project' ? section : 'other'
     facts.push({ id: `line-${index + 1}`, project: project || (section === 'project' ? '相关经历' : ''), role: roleOf(text, role), strength,
-      evidence, technologies, tasks: evidenceTasks })
+      evidence, technologies, tasks: evidenceTasks, ...(includeProvenance ? { source, roleEvidence } : {}) })
   }
   return facts
 }

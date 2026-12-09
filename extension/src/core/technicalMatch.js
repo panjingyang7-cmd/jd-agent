@@ -1,0 +1,149 @@
+/** Evaluate structured JD criteria against ranked original resume excerpts. */
+const DEPTHS = ['knowledge', 'project', 'production']
+const RETRIEVAL_MODES = ['keyword', 'sparse', 'dense', 'hybrid']
+const SECTIONS = ['requirements', 'preferred', 'duties']
+const STATES = ['direct', 'partial', 'missing', 'unmet', 'unverified']
+const ROLE = /^(?:我(?![们司方校组])|本人)?\s*(独立负责|参与|协助|主导|牵头|负责)/
+const PROJECT_ROLE = /^(?:项目|后端|前端)?(?:开发|实现|维护|运维)?[。.]?$/
+const SELF = /^(?:我(?![们司方校组])|本人|i\b)/i
+const OTHER_OWNER = /(?:由|交给)(?:同事|他人|其他成员|\p{Script=Han}{0,8}(?:团队|组))(?![装建成织合件])|(?:同事|他人|团队|其他成员|我们|我司|我方|公司|^\p{Script=Han}{1,8}组)[^。；，]{0,48}(?:通过|使用|负责|开发|实现|部署|上线)|\b(?:team|company|coworkers?|colleagues?|we)\b/iu
+const OWNER_FOLLOWUP = /^(?:实际|具体|部署工作|实施工作|上线工作|该部署)\s*(?:均|都)?(?:由|交给)/
+const STUDY = /仅了解|只了解|了解基础|学习过|尚在学习|只会基础|\b(?:only (?:familiar|studied)|studied the basics|learning|aware of)\b/i
+const SKILL = /^(?:(?:我(?!们)|本人)\s*)?(?:熟悉|了解|掌握|学习|技能|技术栈)|\b(?:familiar with|knowledge of|experience with|skills?)\b/i
+const INTENT = /(?:计划|打算|希望|拟(?:在|将|部署|上线)|准备(?:使用|部署|开发|实现)|筹备|可用于|设计方案|部署方案|待上线)|\b(?:planned to|planning to|intend to|would use|interested in|proposal|to be deployed)\b/i
+const ACTION = /(?:使用|接入|实现|校验|部署|开发|配置|上线|接收|输出|构建|缓存|恢复|处理|持久化|排障)|\b(?:used|built|implemented|deployed|developed|integrated|configured|launched|operated|validated|maintained)\b/i
+const PRODUCTION = /生产(?:环境|部署)|线上(?:环境|服务)|上线|\b(?:production|live systems?)\b/i
+const PRODUCTION_ACTION = /(?:部署|上线|发布)(?:到|至|在|于)\s*(?:正式)?(?:生产环境|线上(?:环境|服务))|在(?:正式)?(?:生产环境|线上(?:环境|服务))(?:中)?\s*(?:已|实际)?(?:部署|上线|运行|运维|维护|排障)|(?:已|成功)(?:正式)?上线(?=了|并|后|$)|^(?:i\s+(?:(?:have|successfully|personally)\s+)*)?(?:deployed|released|launched|operated|ran|maintained)\b[^.;,]{0,90}\b(?:to|in|on)\s+(?:the\s+)?(?:production|live systems?)\b/i
+const SANDBOX = /测试环境|预发环境|开发环境|模拟|演练|仿真|\b(?:staging|sandbox|simulation|mock|test environment)\b/i
+const TRAINING = /课堂|培训|练习|实验课|\b(?:training exercise|tutorial|classroom|practice exercise)\b/i
+const DENIAL = /(?:尚未|从未|未曾|未(?:直接|实际|在|将|使用|参与|部署|接触|做过|开发|实现|上线|负责|具备)|没有[^。；，]{0,18}(?:经验|用过|使用|接触|部署|实践|参与)|不(?:具备|熟悉|掌握|曾|会)(?!仅)|无(?:项目|实操|生产|相关)[^。；，]{0,12}经验)|\b(?:never|did not|have not|haven't|no (?:project|production|hands-on|experience)|not familiar with)\b/i
+const IMPLICIT_DENIAL = /^(?:尚未|从未|未)(?:曾|实际|直接|在项目中|在生产环境(?:中)?)?(?:使用|部署|实践|做过|上线)(?:过|到生产环境|在生产环境中)?$|\b(?:never|did not|have not) (?:used? it|deploy(?:ed)? it|worked with it)\b/i
+
+const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+function normalize(text) {
+  return text.normalize('NFKC')
+    .replace(/(?<=[a-z0-9])[ \t]*\r?\n[ \t]*(?=[a-z0-9])/gi, ' ')
+    .replace(/[ \t]*\r?\n[ \t]*/g, '')
+    .replace(/\s+/g, ' ').trim()
+}
+
+function termPattern(value) {
+  const text = normalize(value)
+  const left = /^[a-z0-9_.+#-]/i.test(text) ? '(?<![A-Za-z0-9_+#-])(?<![A-Za-z0-9]\\.)' : ''
+  const right = /[a-z0-9_.+#-]$/i.test(text) ? '(?![A-Za-z0-9_+#-]|\\.[A-Za-z0-9])' : ''
+  // Short language names can be ordinary English words or single letters.
+  const short = { go: 'Go', r: 'R', c: 'C' }[text.toLowerCase()]
+  if (typeof short === 'string') return new RegExp(`${left}${short}${right}`)
+  return new RegExp(`${left}${escape(text)}${right}`, 'i')
+}
+
+const isTermList = values => Array.isArray(values) && values.length > 0 && values.every(value => typeof value === 'string' && value.trim())
+function compile(alternative) {
+  const { terms, depth, actions, qualifiers = [] } = alternative ?? {}
+  if (!DEPTHS.includes(depth) || !isTermList(terms) || (actions !== undefined && !isTermList(actions)) ||
+      !Array.isArray(qualifiers) || !qualifiers.every(isTermList)) return null
+  return { depth, terms: terms.map(termPattern), actions: actions?.map(termPattern), qualifiers: qualifiers.map(group => group.map(termPattern)) }
+}
+
+function evidenceRecord(fact, role, excerpt) {
+  return { id: fact.id, quote: fact.evidence, excerpt, project: fact.source === 'project' ? fact.project : '', source: fact.source, role,
+    roleEvidence: fact.roleEvidence || '', strength: fact.strength }
+}
+
+function judgeExcerpt(fact, { depth, terms, actions, qualifiers }, clause, following) {
+  if (!terms.some(term => term.test(clause))) return null
+  const declaredRole = normalize(fact.roleEvidence || '').replace(/^[^:]*:\s*/, '')
+  const declaredRoleMatch = ROLE.exec(declaredRole)
+  const inlineRole = ROLE.exec(clause)?.[1]
+  const contextualRole = declaredRoleMatch && PROJECT_ROLE.test(declaredRole.slice(declaredRoleMatch[0].length).trim()) ? declaredRoleMatch[1] : ''
+  const otherOwner = OTHER_OWNER.test(clause) || (OWNER_FOLLOWUP.test(following || '') && OTHER_OWNER.test(following))
+  const role = otherOwner ? '未明确' : inlineRole || (SELF.test(clause) ? '本人' : contextualRole || '未明确')
+  const evidence = evidenceRecord(fact, role, clause)
+  const result = (status, reason) => ({ status, reason, evidence })
+  if (otherOwner) return result('unverified', 'other-owner')
+  const clauseDenied = DENIAL.test(clause)
+  const denial = clauseDenied ? clause : IMPLICIT_DENIAL.test(following || '') ? following : ''
+  if (denial && (depth === 'production' || (depth === 'project' && !PRODUCTION.test(denial)) || /不熟悉|不掌握|不会|not familiar with/i.test(denial))) {
+    return result('unmet', 'explicit-denial')
+  }
+  if (clauseDenied) return result('unverified', 'denial-only')
+  if (INTENT.test(clause)) return result('unverified', 'planned-work')
+
+  const projectAction = fact.source === 'project' && !!fact.project && !SKILL.test(clause) && !STUDY.test(clause) && !TRAINING.test(clause) && ACTION.test(clause)
+  const personalProject = projectAction && role !== '未明确'
+  const skill = SKILL.test(clause) || STUDY.test(clause) || (fact.source === 'skills' && fact.strength === 'listed')
+  const exactAction = !actions || actions.some(action => action.test(clause))
+  const exactScope = qualifiers.every(group => group.some(term => term.test(clause)))
+  if (depth === 'knowledge' && (personalProject || (skill && !STUDY.test(clause))) && exactAction && exactScope) {
+    return result('direct', 'knowledge-supported')
+  }
+  if (personalProject && exactAction && exactScope) {
+    if (depth === 'project') return result('direct', 'project-supported')
+    if (depth === 'production' && !denial && PRODUCTION_ACTION.test(clause) && !SANDBOX.test(fact.evidence)) {
+      return result('direct', 'production-supported')
+    }
+  }
+  if (skill || personalProject) return result('partial', 'depth-or-action-gap')
+  return result('unverified', projectAction ? 'unclear-personal-role' : 'mention-only')
+}
+
+function judgeAlternative(alternative, facts) {
+  const results = facts.flatMap(fact => {
+    const clauses = normalize(fact.evidence).split(/[。！？；;，,]|\.(?=\s|$)|但是|但|并(?:且)?(?=将|使用|采用|通过|负责|用|在|部署|实现|接入|开发)|\b(?:but|however|whereas|and(?=\s+(?:i\b|used|deployed|maintained|implemented)))\b/i).map(clause => clause.trim()).filter(Boolean)
+    return clauses.map((clause, index) => judgeExcerpt(fact, alternative, clause, clauses[index + 1])).filter(Boolean)
+  })
+  const direct = results.find(result => result.status === 'direct')
+  const unmet = results.find(result => result.status === 'unmet')
+  if (direct && unmet) return { status: 'unverified', reason: 'conflicting-evidence', evidence: [direct.evidence, unmet.evidence] }
+  const best = direct || unmet || results.find(result => result.status === 'partial') || results[0]
+  return best ? { ...best, evidence: [best.evidence] } : { status: 'missing', reason: 'no-matching-excerpt', evidence: [] }
+}
+
+function judgeRequirement(requirement, facts) {
+  const alternatives = Array.isArray(requirement.alternatives) ? requirement.alternatives.map(compile) : []
+  if (alternatives.length === 0 || alternatives.some(alternative => !alternative)) {
+    return { status: 'unverified', reason: 'ambiguous-criterion', evidence: [] }
+  }
+  if (!Array.isArray(facts)) return { status: 'unverified', reason: 'retrieval-incomplete', evidence: [] }
+  const results = alternatives.map(alternative => judgeAlternative(alternative, facts))
+  return results.find(result => result.status === 'direct')
+    || results.find(result => result.status === 'partial')
+    || results.find(result => result.status === 'unverified')
+    || results.find(result => result.status === 'missing')
+    || results[0]
+}
+
+function displayScore(score) {
+  let digits = 1
+  while (score !== 80 && Number(score.toFixed(digits)) === 80) digits++
+  return String(Number(score.toFixed(digits)))
+}
+
+/** Input alternatives use OR. The JD parser supplies separate rows for AND and unique criterion IDs. */
+export function assessTechnicalMatch({ requirements = [], candidates = new Map(), resumeAvailable = false, scopeComplete = false, retrieval = 'unavailable' } = {}) {
+  const empty = { retrieval, score: null, displayScore: null, highMatch: false, recommend: false, required: [], preferred: [], duties: [], hardGaps: [],
+    counts: Object.fromEntries(STATES.map(status => [status, 0])) }
+  if (!resumeAvailable) return { ...empty, reason: 'no-resume' }
+  if (!RETRIEVAL_MODES.includes(retrieval)) return { ...empty, reason: 'retrieval-unavailable' }
+  const parsed = requirements.filter(item => typeof item?.id === 'string' && item.id && SECTIONS.includes(item.section))
+  if (parsed.length !== requirements.length || new Set(parsed.map(item => item.id)).size !== parsed.length) {
+    return { ...empty, reason: 'invalid-criteria' }
+  }
+
+  const evaluated = parsed.map(item => ({ id: item.id, text: item.text, section: item.section, hard: item.section === 'requirements' && item.hard === true,
+    ...judgeRequirement(item, candidates.get(item.id)) }))
+  const required = evaluated.filter(item => item.section === 'requirements')
+  const preferred = evaluated.filter(item => item.section === 'preferred')
+  const duties = evaluated.filter(item => item.section === 'duties')
+  if (!required.length) return { ...empty, reason: 'no-required-criteria', preferred, duties }
+  const hardGaps = required.filter(item => item.hard && item.status !== 'direct')
+  const counts = { ...empty.counts }
+  for (const item of required) counts[item.status]++
+  const points = counts.direct * 2 + counts.partial
+  const max = required.length * 2
+  const score = points * 100 / max
+  const highMatch = points * 5 > max * 4
+  const complete = scopeComplete === true && counts.unverified === 0
+  return { retrieval, score, displayScore: displayScore(score), highMatch, recommend: highMatch && complete && hardGaps.length === 0,
+    reason: complete ? 'scored' : 'confirmed-scope-only', required, preferred, duties, hardGaps, counts }
+}

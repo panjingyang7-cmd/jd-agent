@@ -146,6 +146,15 @@ try {
   checks.push('90/100 with missing hard Java stays high-only, even with JavaScript, with the gap in the 320px first screen and keyboard disclosure')
   await capture(withModel ? 'ui-technical-hybrid.png' : 'ui-technical-keyword.png')
 
+  const denial = 'I haven’t used Java on a project.'
+  await writeResume(skills + '\n## 项目经历\n### 虚构预约服务\n- ' + denial)
+  await page.waitFor(`${match('.tech-match-items')}.textContent.includes(${JSON.stringify(denial)})`, 35000)
+  await expectScore(90)
+  assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /技术匹配度较高$/)
+  assert.match(await page.evaluate(`${match('.tech-match-coverage')}.textContent`), /明确不满足 1 项/)
+  assert.equal(await page.evaluate(`${match('.tech-match-gap')}.textContent`), '1 项硬性要求待核对')
+  checks.push('an explicit contracted hard Java denial stays visible with its original quote and no recommendation at 90')
+
   await writeJd(requirements(4))
   assert.equal(await page.evaluate(`${match('.tech-match-score')}.textContent`), '')
   await expectScore(80)

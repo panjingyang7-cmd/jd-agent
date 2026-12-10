@@ -209,3 +209,68 @@ test('an ambiguous soft evidence row is worth zero and does not mask satisfied h
   assert.equal(result.counts.unverified, 1)
   assert.equal(result.recommend, true)
 })
+
+test('colloquial and contracted denials keep a high score from recommending a hard requirement', () => {
+  const matchTechnicalLine = matchCriterionLines([criterion('java')])
+  for (const quote of [
+    '本人没使用过 Java。',
+    '本人没用 Java 实现接口。',
+    '本人未实际通过 Java 实现接口。',
+    '本人从没有用过 Java。',
+    'I haven’t used Java on a project.',
+    'I hadn’t used Java on a project.',
+    "I hadn't used Java on a project.",
+    '我熟悉 Java，但没用过。',
+  ]) {
+    const excerpts = extractEngineeringFacts(project(`- ${quote}`), { includeProvenance: true, matchTechnicalLine })
+    const result = scenario(10, 9, excerpts)
+    assert.equal(result.score, 90, quote)
+    assert.equal(result.highMatch, true, quote)
+    assert.equal(result.recommend, false, quote)
+    assert.equal(result.hardGaps[0].status, 'unmet', quote)
+    assert.equal(result.hardGaps[0].evidence[0].quote, quote)
+  }
+})
+
+test('the same denial forms preserve the difference between project work and production deployment', () => {
+  const production = criterion('prod', ['PostgreSQL'], 'production')
+  const handsOn = criterion('project', ['PostgreSQL'])
+  for (const quote of [
+    '本人没在生产环境部署过 PostgreSQL。',
+    '本人未能在生产环境部署 PostgreSQL。',
+    '本人没把 PostgreSQL 部署到生产环境。',
+    '本人未能把 PostgreSQL 部署到生产环境。',
+    '熟悉 PostgreSQL，但没在生产环境部署过。',
+    'I am familiar with PostgreSQL, but haven’t yet deployed it to production.',
+  ]) {
+    const result = judge(production, project(`- ${quote}`))
+    assert.equal(result.status, 'unmet', quote)
+    assert.equal(result.evidence[0].quote, quote)
+  }
+  const evidence = project('- 本人使用 PostgreSQL 实现接口，但没在生产环境部署过。')
+  assert.equal(judge(handsOn, evidence).status, 'direct')
+  assert.equal(judge(production, evidence).status, 'unmet')
+  assert.equal(judge(production, project('- 本人在生产环境部署 PostgreSQL。')).status, 'direct')
+  assert.equal(judge(production, project('- I have deployed PostgreSQL to production.')).status, 'direct')
+  for (const followup of ['the test team haven’t deployed it', 'I haven’t deployed it elsewhere', 'I haven’t deployed it outside production']) {
+    assert.equal(judge(production, project(`- I deployed PostgreSQL to production; ${followup}.`)).status, 'direct', followup)
+  }
+  for (const quote of [
+    '本人没在测试环境部署过 PostgreSQL。',
+    'I haven’t deployed PostgreSQL to staging.',
+    'I haven’t deployed PostgreSQL outside production.',
+  ]) {
+    const scopedDenial = project(`- 本人在生产环境部署 PostgreSQL。\n- ${quote}`)
+    assert.equal(judge(production, scopedDenial).status, 'direct', quote)
+    assert.equal(judge(handsOn, scopedDenial).status, 'direct', quote)
+    assert.equal(judge(production, project(`- ${quote}`)).status, 'unverified', quote)
+  }
+  assert.equal(judge(handsOn, project('- I haven’t deployed PostgreSQL.')).status, 'unverified')
+  assert.equal(judge(handsOn, project('- I haven’t deployed PostgreSQL. I used PostgreSQL for an invoice API.')).status, 'direct')
+  const deployment = criterion('deploy', ['PostgreSQL'], 'project', { alternatives: [{ terms: ['PostgreSQL'], depth: 'project', actions: ['部署', 'deployed'] }] })
+  assert.equal(judge(deployment, project('- I haven’t deployed PostgreSQL.')).status, 'unmet')
+  for (const clause of ['I didn’t just deploy PostgreSQL', 'I hadn’t just deployed PostgreSQL']) {
+    assert.equal(judge(handsOn, project(`- ${clause}.`)).status, 'unverified', clause)
+    assert.equal(judge(handsOn, project(`- ${clause}. I used PostgreSQL for an invoice API.`)).status, 'direct', clause)
+  }
+})

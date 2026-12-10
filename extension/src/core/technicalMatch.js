@@ -12,12 +12,19 @@ const STUDY = /仅了解|只了解|了解基础|学习过|尚在学习|只会基
 const SKILL = /^(?:(?:我(?!们)|本人)\s*)?(?:熟悉|了解|掌握|学习|技能|技术栈)|\b(?:familiar with|knowledge of|experience with|skills?)\b/i
 const INTENT = /(?:计划|打算|希望|拟(?:在|将|部署|上线)|准备(?:使用|部署|开发|实现)|筹备|可用于|设计方案|部署方案|待上线)|\b(?:planned to|planning to|intend to|would use|interested in|proposal|to be deployed)\b/i
 const ACTION = /(?:使用|接入|实现|校验|部署|开发|配置|上线|接收|输出|构建|缓存|恢复|处理|持久化|排障)|\b(?:used|built|implemented|deployed|developed|integrated|configured|launched|operated|validated|maintained)\b/i
+const DEPLOYMENT = /部署|上线|\b(?:deploy(?:ed|ing|ment)?|launch(?:ed|ing)?|releas(?:e|ed|ing))\b/i
 const PRODUCTION = /生产(?:环境|部署)|线上(?:环境|服务)|上线|\b(?:production|live systems?)\b/i
 const PRODUCTION_ACTION = /(?:部署|上线|发布)(?:到|至|在|于)\s*(?:正式)?(?:生产环境|线上(?:环境|服务))|在(?:正式)?(?:生产环境|线上(?:环境|服务))(?:中)?\s*(?:已|实际)?(?:部署|上线|运行|运维|维护|排障)|(?:已|成功)(?:正式)?上线(?=了|并|后|$)|^(?:i\s+(?:(?:have|successfully|personally)\s+)*)?(?:deployed|released|launched|operated|ran|maintained)\b[^.;,]{0,90}\b(?:to|in|on)\s+(?:the\s+)?(?:production|live systems?)\b/i
 const SANDBOX = /测试环境|预发环境|开发环境|模拟|演练|仿真|\b(?:staging|sandbox|simulation|mock|test environment)\b/i
+const OTHER_ENVIRONMENT = /(?:在|到|至|于)(?:测试|预发|开发)环境|非生产环境|生产环境以外|\b(?:(?:to|in|on) (?:the )?(?:staging|sandbox|test environment|development environment)|outside (?:of )?(?:the )?production(?: environment)?)\b/gi
 const TRAINING = /课堂|培训|练习|实验课|\b(?:training exercise|tutorial|classroom|practice exercise)\b/i
-const DENIAL = /(?:尚未|从未|未曾|未(?:直接|实际|在|将|使用|参与|部署|接触|做过|开发|实现|上线|负责|具备)|没有[^。；，]{0,18}(?:经验|用过|使用|接触|部署|实践|参与)|不(?:具备|熟悉|掌握|曾|会)(?!仅)|无(?:项目|实操|生产|相关)[^。；，]{0,12}经验)|\b(?:never|did not|have not|haven't|no (?:project|production|hands-on|experience)|not familiar with)\b|\bno\b[^.;,]{0,40}\b(?:(?:project|production|hands-on|practical)\s+)?experience\b/i
-const IMPLICIT_DENIAL = /^(?:尚未|从未|未)(?:曾|实际|直接|在项目中|在生产环境(?:中)?)?(?:使用|部署|实践|做过|上线)(?:过|到生产环境|在生产环境中)?$|\b(?:never|did not|have not) (?:used? it|deploy(?:ed)? it|worked with it)\b/i
+const CHINESE_NEGATION = /(?:尚未|从未|未(?:曾|能)?|从?没(?:有|能)?)(?:曾|实际|直接)?/
+const ENGLISH_NEGATION = /\b(?:never|(?:did|have|had)(?: not|n['’]t))\b/i
+const AMBIGUOUS_ENGLISH_NEGATION = new RegExp(String.raw`${ENGLISH_NEGATION.source} (?:just|only|merely)\b`, 'i')
+const CHINESE_DENIAL = new RegExp(String.raw`${CHINESE_NEGATION.source}(?:在|将|把|使用|用(?!法|处|户|意|途|量)|通过|采用|利用|参与|部署|接触|做过|开发|实现|上线|负责|具备)|尚未|从未|未(?:曾|直接|实际)|没有[^。；，]{0,18}(?:经验|用过|使用|接触|部署|实践|参与)|不(?:具备|熟悉|掌握|曾|会)(?!仅)|无(?:项目|实操|生产|相关)[^。；，]{0,12}经验`)
+const ENGLISH_DENIAL = /\b(?:no (?:project|production|hands-on|experience)|not familiar with)\b|\bno\b[^.;,]{0,40}\b(?:(?:project|production|hands-on|practical)\s+)?experience\b/i
+const CHINESE_IMPLICIT_DENIAL = new RegExp(String.raw`^(?:我|本人)?${CHINESE_NEGATION.source}(?:在项目中|在(?:正式)?生产环境(?:中)?)?(?:使用|用|部署|实践|做|上线)(?:过|到生产环境|在生产环境中)?$`)
+const ENGLISH_IMPLICIT_DENIAL = new RegExp(String.raw`^(?:i )?${ENGLISH_NEGATION.source} (?:yet )?(?:used? it|deploy(?:ed)? it|work(?:ed)? with it)(?: (?:(?:to|in|on) (?:the )?(?:production(?: environment)?|live systems?)|(?:in|on) (?:a|the|any) project))?(?: yet)?$`, 'i')
 
 const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 function normalize(text) {
@@ -61,9 +68,15 @@ function judgeExcerpt(fact, { depth, terms, actions, qualifiers }, clause, follo
   const evidence = evidenceRecord(fact, role, clause)
   const result = (status, reason) => ({ status, reason, evidence })
   if (otherOwner) return result('unverified', 'other-owner')
-  const clauseDenied = DENIAL.test(clause)
-  const denial = clauseDenied ? clause : IMPLICIT_DENIAL.test(following || '') ? following : ''
-  if (denial && (depth === 'production' || (depth === 'project' && !PRODUCTION.test(denial)) || /不熟悉|不掌握|不会|not familiar with/i.test(denial))) {
+  if (AMBIGUOUS_ENGLISH_NEGATION.test(clause)) return result('unverified', 'denial-only')
+  const clauseDenied = CHINESE_DENIAL.test(clause) || ENGLISH_NEGATION.test(clause) || ENGLISH_DENIAL.test(clause)
+  const implicitDenial = following && (CHINESE_IMPLICIT_DENIAL.test(following) || ENGLISH_IMPLICIT_DENIAL.test(following))
+  const denial = clauseDenied ? clause : implicitDenial ? following : ''
+  const broaderDenial = denial.replace(OTHER_ENVIRONMENT, '')
+  const limitedToAnotherEnvironment = broaderDenial !== denial && !PRODUCTION.test(broaderDenial)
+  const deniesProject = depth === 'project' && !PRODUCTION.test(denial) &&
+    (!DEPLOYMENT.test(denial) || actions?.some(action => action.test(denial)))
+  if (denial && !limitedToAnotherEnvironment && (depth === 'production' || deniesProject || /不熟悉|不掌握|不会|not familiar with/i.test(denial))) {
     return result('unmet', 'explicit-denial')
   }
   if (clauseDenied) return result('unverified', 'denial-only')

@@ -185,6 +185,20 @@ try {
   await expectScore(100)
   assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递$/)
   checks.push('separate deployment of another stack leaves a hard PostgreSQL gap at 95, with the quote intact and a positive production control')
+
+  for (const deploymentPlan of [
+    '本人准备将 PostgreSQL 部署到生产环境。',
+    '本人准备先使用 Redis 实现预约接口，随后将 PostgreSQL 部署到生产环境。',
+  ]) {
+    await writeResume(appointment + deploymentPlan)
+    await page.waitFor(`${match('.tech-match-items')}.textContent.includes(${JSON.stringify(deploymentPlan)})`, 35000)
+    await expectScore(90)
+    assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /技术匹配度较高$/)
+    assert.match(await page.evaluate(`${match('.tech-match-coverage')}.textContent`), /无法核对 1 项/)
+    assert.equal(await page.evaluate(`${match('.tech-match-gap')}.textContent`), '1 项硬性要求待核对')
+  }
+  checks.push('single and multipart PostgreSQL deployment plans show original quotes and a hard gap at 90, without recommendation')
+
   const redisCache = '本人使用 Redis 缓存预约查询。'
   await writeResume(['## 项目经历', '### 虚构预约项目', '- ' + redisCache].join('\n'))
   for (const clause of ['必须有 Redis 缓存实操或 Redis 生产部署经验。', '必须有 Redis 生产部署经验或 Redis 缓存实操。']) {

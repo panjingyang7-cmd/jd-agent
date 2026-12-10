@@ -70,6 +70,54 @@ test('skill claims and project evidence cannot meet a production requirement wit
   assert.equal(judge(database, project('- 在生产环境部署 PostgreSQL。', '项目角色：负责需求协调与交付验收')).status, 'unverified')
 })
 
+test('planned Redis deployment does not count as production experience', () => {
+  const { requirements: [redis] } = parseTechnicalRequirements('任职要求：\n必须有 Redis 生产部署经验。')
+  for (const quote of [
+    '本人准备将 Redis 部署到生产环境。',
+    '本人准备把 Redis 部署到生产环境。',
+    '本人准备在生产环境部署 Redis。',
+    '本人已经准备好将 Redis 部署到生产环境。',
+    '本人预计将 Redis 部署到生产环境。',
+    '本人拟把 Redis 部署到生产环境。',
+    '本人准备明天把 Redis 部署到生产环境。',
+    '本人预计下周将 Redis 部署到生产环境。',
+    '本人预计下个月将 Redis 部署到生产环境。',
+    '本人准备仅在未来将 Redis 部署到生产环境。',
+    '本人拟于下周将 Redis 部署到生产环境。',
+    '本人拟使用 Redis 部署到生产环境。',
+    '本人准备正式将 Redis 部署到生产环境。',
+    '本人准备先将 PostgreSQL 部署到预发环境随后将 Redis 部署到生产环境。',
+    '本人准备明天把 Redis 部署到生产环境随后成功扩容 Redis。',
+    '本人准备先使用 PostgreSQL 实现预约接口并将 Redis 部署到生产环境。',
+    '本人准备先使用 PostgreSQL 实现预约接口，随后将 Redis 部署到生产环境。',
+    '本人计划先用 PostgreSQL 开发接口，随后将 Redis 部署到生产环境。',
+    '本人准备使用 PostgreSQL 实现预约接口随后已在生产环境部署 Redis 的节点将继续扩容。',
+    '本人准备使用 PostgreSQL 实现预约接口随后我已在生产环境部署 Redis 的节点上核对了参数。',
+    '本人准备使用 PostgreSQL 实现预约接口，随后本人已在生产环境部署 Redis 的节点上验证连接。',
+    '本人准备使用 PostgreSQL 实现预约接口随后本人已在生产环境部署 Redis 的主节点上验证连接。',
+  ]) {
+    const facts = provenance(project(`- ${quote}`))
+    const result = assess([redis], [[redis.id, facts]], { hardEvidence: facts })
+    assert.equal(result.score, 0, quote)
+    assert.equal(result.recommend, false, quote)
+    assert.equal(result.hardGaps[0].status, 'unverified', quote)
+    assert.equal(result.hardGaps[0].reason, 'planned-work', quote)
+    assert.equal(result.hardGaps[0].evidence[0].quote, quote)
+  }
+  assert.equal(judge(redis, project('- 本人已把 Redis 部署到生产环境，随后准备在新节点部署 PostgreSQL。')).status, 'direct')
+  assert.equal(judge(redis, project('- 本人已将 Redis 部署到生产环境随后准备把 PostgreSQL 部署到新的节点。')).status, 'direct')
+  assert.equal(judge(redis, project('- 本人已将 Redis 部署到生产环境后准备将 Redis 扩容。')).status, 'direct')
+  assert.equal(judge(redis, project('- 本人已在生产环境部署 Redis 并准备把 PostgreSQL 部署到生产环境。')).status, 'direct')
+  assert.equal(judge(redis, project('- 本人已将 Redis 部署到生产环境再准备将 PostgreSQL 部署到生产环境。')).status, 'direct')
+  assert.equal(judge(redis, project('- 本人准备先用 PostgreSQL 实现接口，随后本人已在生产环境部署 Redis。')).status, 'direct')
+  assert.equal(judge(redis, project('- 本人准备先用 PostgreSQL 实现接口，实际我已在生产环境部署 Redis。')).status, 'direct')
+  assert.equal(judge(redis, project('- 本人准备先用 PostgreSQL 实现接口，实际我已在生产环境部署了 Redis 的主节点。')).status, 'direct')
+  assert.equal(judge(redis, project('- 本人准备把 Redis 部署到生产环境随后本人已在生产环境部署 Redis。')).status, 'direct')
+  assert.equal(judge(redis, project('- 本人准备使用 PostgreSQL 实现预约接口随后本人已在生产环境部署 Redis 并核对参数。')).status, 'direct')
+  assert.equal(judge(redis, project('- 本人准备把 Redis 部署到生产环境。已在生产环境部署 Redis。')).status, 'direct')
+  assert.equal(judge(redis, project('- 本人准备将 Redis 部署到生产环境。\n- 本人已在生产环境部署 Redis。')).status, 'direct')
+})
+
 test('negated, conflicting or other-owned work cannot satisfy an exact project criterion', () => {
   const java = criterion('java')
   assert.equal(judge(java, '## 技能\n- 熟悉 Java，未在项目中使用。').status, 'unmet')

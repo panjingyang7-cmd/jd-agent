@@ -10,7 +10,18 @@ const OTHER_OWNER = /(?:由|交给)(?:同事|他人|其他成员|\p{Script=Han}{
 const OWNER_FOLLOWUP = /^(?:实际|具体|部署工作|实施工作|上线工作|该部署)\s*(?:均|都)?(?:由|交给)/
 const STUDY = /仅了解|只了解|了解基础|学习过|尚在学习|只会基础|\b(?:only (?:familiar|studied)|studied the basics|learning|aware of)\b/i
 const SKILL = /^(?:(?:我(?!们)|本人)\s*)?(?:熟悉|了解|掌握|学习|技能|技术栈)|\b(?:familiar with|knowledge of|experience with|skills?)\b/i
-const INTENT = /(?:计划|打算|希望|拟(?:在|将|部署|上线)|准备(?:使用|部署|开发|实现)|筹备|可用于|设计方案|部署方案|待上线)|\b(?:planned to|planning to|intend to|would use|interested in|proposal|to be deployed)\b/i
+const PLANNED_ACTION = /(?:准备(?:好)?|预计|计划|打算|希望|(?<!模)拟)\s*(?:(?:于|仅?在)?(?:明[天日]|后天|下(?:个)?(?:周|月|季度)|近期|稍后|未来)\s*)?(?:先\s*)?(?:正式\s*)?(?:将|把|在|于|使用|用(?!法|户|途)|部署|开发|实现|上线|发布)/
+const INTENT = new RegExp(String.raw`${PLANNED_ACTION.source}|计划|打算|希望|筹备|可用于|设计方案|部署方案|待上线|\b(?:planned to|planning to|intend to|would use|interested in|proposal|to be deployed)\b`, 'i')
+const CLAUSE_BOUNDARY = /[。！？；;，,]|\.(?=\s|$)|但是|但|并(?:且)?(?=将|使用|采用|通过|负责|用|在|部署|实现|接入|开发)|\b(?:but|however|whereas|and(?=\s+(?:i\b|used|deployed|maintained|implemented)))\b/i
+const CHINESE_CONTINUATION = /随后|然后|接着|之后|以后|后|并且?|再/
+const CHINESE_PERSONAL_SUBJECT = /本人|我(?![们司方校组])/
+const COMPLETED_PERSONAL_ACTION = String.raw`(?:(?:实际(?:上)?|事实上)\s*)?(?:${CHINESE_PERSONAL_SUBJECT.source})\s*已(?:经)?\s*(?:将|把|在|部署|上线|发布)`
+const PLAN_BOUNDARY = String.raw`(?:${CHINESE_CONTINUATION.source})(?=\s*(?:(?:${CHINESE_PERSONAL_SUBJECT.source})?\s*(?:${PLANNED_ACTION.source})|${COMPLETED_PERSONAL_ACTION}))`
+const EVIDENCE_BOUNDARY = new RegExp(`(${CLAUSE_BOUNDARY.source}|${PLAN_BOUNDARY})`, 'i')
+const PLAN_CONTINUATION = new RegExp(`^(?:[，,]|${CHINESE_CONTINUATION.source})$`)
+const COMPLETED_CLAUSE = new RegExp(String.raw`^(?:(?:${CHINESE_CONTINUATION.source})\s*)?${COMPLETED_PERSONAL_ACTION}`)
+// A deployment can modify a noun. Keep an inherited plan unless the new action is clear.
+const DEPLOYMENT_MODIFIER = /(?:部署|上线|发布)(?!了)[^并且和及]{0,64}的/
 const ACTION = /(?:使用|接入|实现|校验|部署|开发|配置|上线|接收|输出|构建|缓存|恢复|处理|持久化|排障)|\b(?:used|built|implemented|deployed|developed|integrated|configured|launched|operated|validated|maintained)\b/i
 const DEPLOYMENT = /部署|上线|\b(?:deploy(?:ed|ing|ment)?|launch(?:ed|ing)?|releas(?:e|ed|ing))\b/i
 const PRODUCTION = /生产(?:环境|部署)|线上(?:环境|服务)|上线|\b(?:production|live systems?)\b/i
@@ -90,7 +101,7 @@ function productionExcerpt(quote, clause, terms, actions, qualifiers) {
   })
 }
 
-function judgeExcerpt(fact, { depth, terms, actions, qualifiers }, clause, following) {
+function judgeExcerpt(fact, { depth, terms, actions, qualifiers }, clause, following, planned) {
   if (!terms.some(term => term.test(clause))) return null
   const declaredRole = normalize(fact.roleEvidence || '').replace(/^[^:]*:\s*/, '')
   const declaredRoleMatch = ROLE.exec(declaredRole)
@@ -112,7 +123,7 @@ function judgeExcerpt(fact, { depth, terms, actions, qualifiers }, clause, follo
     return result('unmet', 'explicit-denial')
   }
   if (clauseDenied) return result('unverified', 'denial-only')
-  if (INTENT.test(clause)) return result('unverified', 'planned-work')
+  if (planned || INTENT.test(clause)) return result('unverified', 'planned-work')
 
   const projectAction = fact.source === 'project' && !!fact.project && !SKILL.test(clause) && !STUDY.test(clause) && !TRAINING.test(clause) && ACTION.test(clause)
   const personalProject = projectAction && role !== '未明确'
@@ -132,10 +143,26 @@ function judgeExcerpt(fact, { depth, terms, actions, qualifiers }, clause, follo
   return result('unverified', projectAction ? 'unclear-personal-role' : 'mention-only')
 }
 
+function evidenceClauses(text) {
+  const parts = normalize(text).split(EVIDENCE_BOUNDARY)
+  const clauses = []
+  let planned = false
+  // A comma or conjunction can join two planned steps, even when the first names a different stack.
+  for (let index = 0; index < parts.length; index += 2) {
+    const clause = parts[index].trim()
+    planned = planned && PLAN_CONTINUATION.test(parts[index - 1])
+    if (!clause) continue
+    const completed = COMPLETED_CLAUSE.test(clause) && !DEPLOYMENT_MODIFIER.test(clause)
+    planned = PLANNED_ACTION.test(clause) || (planned && !completed)
+    clauses.push({ clause, planned })
+  }
+  return clauses
+}
+
 function judgeEvidence(alternative, facts) {
   return facts.flatMap(fact => {
-    const clauses = normalize(fact.evidence).split(/[。！？；;，,]|\.(?=\s|$)|但是|但|并(?:且)?(?=将|使用|采用|通过|负责|用|在|部署|实现|接入|开发)|\b(?:but|however|whereas|and(?=\s+(?:i\b|used|deployed|maintained|implemented)))\b/i).map(clause => clause.trim()).filter(Boolean)
-    return clauses.map((clause, index) => judgeExcerpt(fact, alternative, clause, clauses[index + 1])).filter(Boolean)
+    const clauses = evidenceClauses(fact.evidence)
+    return clauses.map(({ clause, planned }, index) => judgeExcerpt(fact, alternative, clause, clauses[index + 1]?.clause, planned)).filter(Boolean)
   })
 }
 

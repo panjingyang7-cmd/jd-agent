@@ -3,7 +3,7 @@
  * 通过 Host 已鉴权的 /api 通道直接生成，不依赖对话。
  */
 window.__ModuleLoader__.load({
-  id: '@local/jd-agent',
+  id: 'dsh-plugin-jd-agent',
   factory(require) {
     const React = require('react')
     const h = React.createElement

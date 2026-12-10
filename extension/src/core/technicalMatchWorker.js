@@ -26,12 +26,12 @@ async function run(job) {
     model ??= await loadBgeModel(directory)
     const evidence = []
     const rankings = new Map()
-    let complete = true
+    let evidenceComplete = true
     for (const item of excerpts) {
       if (job.cancelled) return
       const vector = await model.encode(item.text)
       if (vector) evidence.push({ id: item.id, vector })
-      else complete = false
+      else evidenceComplete = false
       await yieldToMessages()
     }
     for (const query of queries) {
@@ -41,10 +41,10 @@ async function run(job) {
         const sparse = rank(evidence, candidate => lexicalDot(vector.sparse, candidate.sparse))
         const dense = rank(evidence, candidate => dot(vector.dense, candidate.dense))
         rankings.set(query.id, fuse(sparse, dense).slice(0, EVIDENCE_LIMIT))
-      } else complete = false
+      }
       await yieldToMessages()
     }
-    if (!job.cancelled) self.postMessage({ id, rankings, complete })
+    if (!job.cancelled) self.postMessage({ id, rankings, evidenceComplete })
   } catch {
     if (!job.cancelled) self.postMessage({ id, unavailable: true })
   } finally {

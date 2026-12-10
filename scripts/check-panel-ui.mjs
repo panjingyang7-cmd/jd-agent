@@ -185,6 +185,38 @@ try {
   await expectScore(100)
   assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递$/)
   checks.push('separate deployment of another stack leaves a hard PostgreSQL gap at 95, with the quote intact and a positive production control')
+  if (withModel) {
+    const stacks = ['Java', 'JavaScript', 'TypeScript', 'Go', 'Rust', 'Kotlin', 'Swift', 'PHP', 'Ruby', 'SQL',
+      'PostgreSQL', 'MySQL', 'Oracle', 'Redis', 'MongoDB', 'SQLite', 'Spring Boot', 'FastAPI', 'Django', 'Flask',
+      'Pydantic', 'Node.js', 'React', 'Vue', 'Docker']
+    const bonus = stacks.flatMap(stack => [`熟悉 ${stack} 优先。`, `有 ${stack} 项目经验优先。`])
+    await writeResume('## 技能\n熟悉 Python。')
+    for (const heading of ['加分项：', '任职要求：']) {
+      await writeJd([heading, ...bonus, '任职要求：', '必须熟悉 Python。'].join('\n'))
+      await expectScore(100)
+      assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递$/, heading)
+      assert.match(await page.evaluate(`${match('.tech-match-status')}.textContent`), /部分加分项超出本地模型上限/)
+      assert.ok(await page.evaluate(`${match('.tech-match-items')}.textContent.includes('这项要求超出本次可核对范围')`))
+    }
+    const longCriterion = '熟悉 '.repeat(300) + 'PostgreSQL。'
+    await writeJd(['任职要求：', '必须熟悉 Python。', '加分项：', longCriterion].join('\n'))
+    await expectScore(100)
+    assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递$/)
+    assert.match(await page.evaluate(`${match('.tech-match-status')}.textContent`), /部分加分项超出本地模型上限/)
+    await writeResume(skills)
+    await writeJd(['任职要求：', ...['Python', 'FastAPI', 'Redis', 'Docker', 'Git'].map(name => `熟悉 ${name}。`), '必须' + longCriterion].join('\n'))
+    await expectScore(83.3)
+    assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /技术匹配度较高$/)
+    assert.match(await page.evaluate(`${match('.tech-match-status')}.textContent`), /部分必需项超出本地模型上限/)
+    assert.equal(await page.evaluate(`${match('.tech-match-gap')}.textContent`), '1 项硬性要求待核对')
+    const longExcerpt = '本人使用 PostgreSQL 实现预约接口，' + '处理虚构预约记录'.repeat(160)
+    await writeResume(['## 技能', '熟悉 Python。', '## 项目经历', '### 虚构预约项目', '- ' + longExcerpt].join('\n'))
+    await writeJd('任职要求：\n必须熟悉 Python。')
+    await expectScore(100)
+    assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /技术匹配度较高$/)
+    assert.match(await page.evaluate(`${match('.tech-match-status')}.textContent`), /部分简历片段超出本地模型上限/)
+    checks.push('BGE budget prioritizes required items, marks skipped bonuses, and fails closed for unavailable required queries or resume excerpts')
+  }
   await writeJd('')
   assert.match(await page.evaluate(`${match('.tech-match-status')}.textContent`), /粘贴 JD/)
   await writeJd('福利待遇：\n弹性工作。')

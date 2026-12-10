@@ -154,7 +154,10 @@ export function mountTechnicalMatch({ card, getInput }) {
 
   async function evaluate(input, id) {
     const parsed = parseTechnicalRequirements(input.jd, { truncated: input.truncated })
-    const criteria = parsed.requirements.filter(item => item.section !== 'duties')
+    const required = parsed.requirements.filter(item => item.section === 'requirements')
+    const preferred = parsed.requirements.filter(item => item.section === 'preferred')
+    // Inline preferences can precede later mandatory requirements in the source JD.
+    const criteria = [...required, ...preferred]
     const queries = criteria.map(evidenceQuery)
     const overLimit = input.resume.length > MAX_RESUME_CHARS
     const resume = overLimit ? input.resume.slice(0, Math.max(0, input.resume.lastIndexOf('\n', MAX_RESUME_CHARS))) : input.resume
@@ -169,10 +172,19 @@ export function mountTechnicalMatch({ card, getInput }) {
     const mode = model?.rankings ? 'hybrid' : model?.unavailable ? 'keyword' : ''
     const rankings = model?.rankings ?? keywordCandidates(queries, excerpts)
     const candidates = new Map([...rankings].map(([key, ids]) => [key, ids.map(factId => byId.get(factId))]))
-    const modelLimit = mode === 'hybrid' && (!model.complete || queries.length > MAX_MODEL_QUERIES || excerpts.length > MAX_MODEL_FACTS)
-    const scopeComplete = parsed.scopeComplete && !overLimit && !modelLimit
+    const hybrid = mode === 'hybrid'
+    const limitedEvidence = hybrid && (!model.evidenceComplete || excerpts.length > MAX_MODEL_FACTS)
+    const limitedRequired = hybrid && required.some(item => !rankings.has(item.id))
+    const limitedPreferred = hybrid && preferred.some(item => !rankings.has(item.id))
+    const scopeComplete = parsed.scopeComplete && !overLimit && !limitedEvidence && !limitedRequired
     const assessment = assessTechnicalMatch({ requirements: criteria, candidates, hardEvidence: facts, resumeAvailable: true, scopeComplete, retrieval: mode || 'keyword' })
-    render(assessment, parsed, candidates, mode, model?.unavailable, overLimit ? '简历超出核对范围' : modelLimit ? '部分条目超出本地模型上限' : '')
+    const limits = [
+      overLimit && '简历超出核对范围',
+      limitedEvidence && '部分简历片段超出本地模型上限',
+      limitedRequired && '部分必需项超出本地模型上限',
+      limitedPreferred && '部分加分项超出本地模型上限',
+    ]
+    render(assessment, parsed, candidates, mode, model?.unavailable, limits.filter(Boolean).join(' · '))
   }
 
   function refresh(force = false) {

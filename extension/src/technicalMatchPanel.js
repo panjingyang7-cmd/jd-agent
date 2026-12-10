@@ -187,7 +187,7 @@ export function mountTechnicalMatch({ card, getInput }) {
     }
     retry.hidden = true
     if (input.pending || (!input.jd.trim() && !input.truncated) || !input.resume.trim()) {
-      reset(input.pending ? '请选择或核对当前职位' : !input.jd.trim() ? '读取或粘贴 JD 后开始核对' : '载入简历后开始核对')
+      reset(input.pending || (!input.jd.trim() ? '读取或粘贴 JD 后开始核对' : '载入简历后开始核对'))
       return
     }
     reset('正在本地核对技术要求…')

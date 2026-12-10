@@ -1,4 +1,4 @@
-/** Real DOM regression in an isolated browser. Fictional jobs only; no model calls. */
+/** Real DOM regression in an isolated browser. Fictional jobs only; no remote inference. */
 import { spawn } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
@@ -17,6 +17,7 @@ const panel = `(document.getElementById('jd-agent-host')?.shadowRoot?.querySelec
 const box = (id, title, body, extra = '') => `<article class="job-detail-box" data-job-id="${id}" ${extra}><div class="job-banner"><h1 class="name">${title}</h1><div class="company-info"><a>虚构公司${id}</a></div></div><div class="job-sec-text">${body}</div></article>`
 const duties = '<h3>岗位职责</h3><p>开发 Python 接口，接收请求并校验参数。</p><h3>任职要求</h3><p>掌握 PostgreSQL 和任务队列。</p><h3>优先条件</h3><p>发表过论文者优先。</p>'
 const checks = []
+const withModel = process.env.JD_TEST_MATCH_MODEL === '1'
 try {
   let logs = ''
   server.stdout.on('data', chunk => { logs += chunk })
@@ -131,12 +132,61 @@ try {
   assert.ok(await page.evaluate(`${panel}.getElementById('pageReadSummary').innerText.includes('旧脚本')`))
   await page.evaluate(`JDPlatform.isExtension=false`)
   checks.push('module loading and expired extension contexts have distinct actionable errors')
+  const match = selector => `${panel}.querySelector('#technicalMatchCard ${selector}')`
+  const route = id => page.evaluate(`history.replaceState({}, '', '/dev/mock-zhipin.html' + ${JSON.stringify(id ? '?jobId=' + id : '')})`)
+  const job = skill => `<h3>岗位职责</h3><p>维护虚构预约服务接口。</p><h3>任职要求</h3><p>必须熟悉 ${skill}。</p>`
+  await page.evaluate(`JDPlatform.storageSet({resume:{text:${JSON.stringify('## 技能\n技能：Python')},fileName:'虚构技能.txt'}})`)
+  await route('a')
+  await fixture(box('a', '虚构 Python 岗位', job('Python')))
+  await read()
+  await page.waitFor(`${match('.tech-match-score')}.textContent.includes('100 分') && ${match('.tech-match-score')}.textContent.includes('推荐投递')`)
+  const mode = withModel ? 'BGE-M3 稀疏 + 稠密' : '关键词核对'
+  assert.ok(await page.evaluate(`${match('.tech-match-status')}.textContent.includes(${JSON.stringify(mode)})`))
+  const priorCandidate = (await extract()).candidateId
+  await route('b')
+  await page.waitFor(`${match('.tech-match-status')}.textContent.includes('职位已切换')`, 3500)
+  assert.equal(await page.evaluate(`${match('.tech-match-score')}.textContent`), '')
+  assert.ok(await page.evaluate(`${panel}.getElementById('jdInput').value.includes('虚构 Python 岗位')`))
+  await read()
+  assert.ok(await page.evaluate(`${panel}.getElementById('pageReadSummary').textContent.includes('职位详情尚未切换')`))
+  assert.equal(await page.evaluate(`${match('.tech-match-score')}.textContent`), '')
+  await fixture(box('a', '虚构 Python 岗位', job('Python'), 'data-active="true"') + box('c', '另一项虚构职位', job('Java')))
+  await read()
+  assert.ok(await page.evaluate(`${panel}.getElementById('pageReadSummary').textContent.includes('职位详情尚未切换')`))
+  const staleChoice = await extract({ candidateId: priorCandidate, expectedJobRouteId: 'a' })
+  assert.equal(staleChoice.jd, '')
+  assert.match(staleChoice.error, /职位已切换/)
+  await fixture(box('', '无职位 ID 的旧详情', job('Python'), 'data-active="true"') + box('c', '另一项虚构职位', job('Java')))
+  const anonymous = await extract()
+  assert.equal(anonymous.jd, '')
+  assert.equal(anonymous.candidates.length, 2)
+  const identical = box('a', '同名岗位', job('Python')) + box('b', '同名岗位', job('Python')).replace('虚构公司b', '虚构公司a')
+  await fixture(identical)
+  assert.ok((await extract()).jd, 'the matching job must survive deduplication even when an old job has identical text')
+  await fixture(box('b', '虚构 Rust 岗位', job('Rust')))
+  await read()
+  await page.waitFor(`${match('.tech-match-score')}.textContent === '0 分'`)
+  assert.ok(await page.evaluate(`${match('.tech-match-gap')}.textContent.includes('1 项硬性要求')`))
+  assert.ok(await page.evaluate(`${match('.tech-match-status')}.textContent.includes(${JSON.stringify(mode)})`))
+  checks.push('job route changes hide a stale recommendation, reject stale DOM and choices, and recompute once the new job is read')
+
+  await page.send('Page.navigate', { url: `http://127.0.0.1:${port}/dev/mock-zhipin.html?jobId=c` })
+  await page.waitFor(`${match('.tech-match-status')}?.textContent.includes('职位已切换')`)
+  assert.equal(await page.evaluate(`${match('.tech-match-score')}.textContent`), '')
+  assert.ok(await page.evaluate(`${panel}.getElementById('jdInput').value.includes('虚构 Rust 岗位')`))
+  await page.evaluate(`(() => { const input=${panel}.getElementById('jdInput'); input.value=${JSON.stringify('任职要求：\n必须熟悉 Python。')}; input.dispatchEvent(new Event('input',{bubbles:true})); })()`)
+  await page.waitFor(`${match('.tech-match-score')}.textContent.includes('推荐投递')`)
+  await route('a')
+  await page.evaluate('new Promise(resolve => setTimeout(resolve, 200))')
+  assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递/)
+  checks.push('a new page route invalidates restored page evidence while preserving a deliberately edited JD')
+  await route('')
   await fixture(box('current', '清洁后端职位', duties))
   await read()
   await page.evaluate(`${panel}.getElementById('pageReadDetails').open=true`)
   await page.waitFor(`${panel}.getElementById('toast').classList.contains('hidden')`)
   await page.screenshot(resolve('build/page-reading-preview.png'))
-  await writeFile('build/page-reading-check.json', JSON.stringify({ fictional: true, modelCalls: 0, checks }, null, 2) + '\n')
+  await writeFile('build/page-reading-check.json', JSON.stringify({ fictional: true, remoteModelCalls: 0, retrieval: withModel ? 'local BGE-M3 WASM' : 'keyword fallback', checks }, null, 2) + '\n')
   console.log('Page reading checks passed:', JSON.stringify(checks))
 } catch (error) {
   if (page) await page.screenshot(resolve('build/page-reading-failure.png')).catch(() => {})

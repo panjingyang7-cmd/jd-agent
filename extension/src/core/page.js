@@ -1,5 +1,6 @@
 /** Extract only visible job scopes; ambiguity is returned to the panel instead of guessed. */
 import { MAX_JD_CHARS, prepareJd } from './jd.js'
+import { jobRouteId } from './jobRoute.js'
 
 const BODY = '.job-sec-text, .job-detail-section, .job-intro-container, .chat-job-detail'
 const SCOPE = '.job-detail-box, .job-detail-container, .job-detail, .job-intro-container, .chat-job-detail, [role="dialog"], article'
@@ -76,9 +77,12 @@ function fingerprint(text) {
   return (value >>> 0).toString(16)
 }
 
-export function extractJobPage(doc, { candidateId } = {}) {
-  const url = new URL(doc.location.href)
-  const currentJobId = url.pathname.match(/\/job_detail\/([^/.]+)/)?.[1] || url.searchParams.get('jobId') || url.searchParams.get('jobid') || ''
+export function extractJobPage(doc, { candidateId, expectedJobRouteId } = {}) {
+  const currentJobId = jobRouteId(doc.location.href)
+  const empty = { jd: '', title: '', company: '', jobRouteId: currentJobId }
+  if (typeof expectedJobRouteId === 'string' && expectedJobRouteId !== currentJobId) {
+    return { ...empty, candidates: [], error: '职位已切换，请重新读取页面。' }
+  }
   const visibleNodes = [...doc.querySelectorAll(BODY)].filter(node => isVisible(node) && !node.closest(SKIP_CONTEXT))
   const leaves = visibleNodes.filter(node => !visibleNodes.some(other => other !== node && node.contains(other)))
   let scopes = [...new Set(leaves.map(scopeFor))]
@@ -110,22 +114,33 @@ export function extractJobPage(doc, { candidateId } = {}) {
     const identity = jobIds(scope)
     const technicalJdTruncated = raw.length > MAX_JD_CHARS || scanClipped
     const technicalJd = technicalJdTruncated ? raw.slice(0, Math.max(0, raw.lastIndexOf('\n', MAX_JD_CHARS - 1))) : raw
-    const item = { id: fingerprint(`${title}\0${company}\0${raw}`), title, company, jd: prepared.text, technicalJd, technicalJdTruncated,
+    const item = { id: fingerprint(`${identity[0] || ''}\0${title}\0${company}\0${raw}`), title, company, jd: prepared.text, technicalJd, technicalJdTruncated,
       readMeta: { ...prepared, text: undefined, scanClipped, skippedBlocks: read.reduce((sum, item) => sum + item.skippedBlocks, 0), source: bodies.length ? '职位描述区域' : '含职责/要求的局部区域' },
       urlMatch: !!currentJobId && identity.includes(currentJobId),
+      otherJob: !!currentJobId && identity.length > 0 && !identity.includes(currentJobId),
       active: !!scope.closest('[aria-selected="true"],[data-active="true"],.job-detail.active,.job-detail-box.active,.job-detail-container.active'),
       dialog: !!scope.closest('[role="dialog"],.job-detail-dialog,.job-detail-modal') }
     if (item.readMeta.scanClipped) item.readMeta.warnings.push('局部页面内容过长，扫描已达上限，请核对末尾要求。')
     if (!candidates.some(existing => existing.id === item.id)) candidates.push(item)
   }
-  let selected = candidateId ? candidates.find(item => item.id === candidateId) : candidates.length === 1 && !incompleteScopes ? candidates[0] : null
-  if (!selected && !candidateId && !incompleteScopes) for (const key of ['dialog', 'urlMatch', 'active']) {
-    const matches = candidates.filter(item => item[key])
-    if (matches.length === 1) { selected = matches[0]; break }
+  // A still-visible detail for another explicit job can remain during SPA loading.
+  // A visible dialog or a fresh explicit selection retains the existing override.
+  const eligible = candidateId ? candidates : candidates.filter(item => !item.otherJob || item.dialog)
+  if (candidates.length && !eligible.length) {
+    return { ...empty, candidates: [], error: '职位详情尚未切换，请等待当前职位加载后重新读取。' }
+  }
+  let selected = candidateId ? eligible.find(item => item.id === candidateId) : candidates.length === 1 && !incompleteScopes ? eligible[0] : null
+  if (!selected && !candidateId && !incompleteScopes) {
+    // Removing stale candidates does not establish the identity of an anonymous active region.
+    const signals = eligible.length === candidates.length ? ['dialog', 'urlMatch', 'active'] : ['dialog', 'urlMatch']
+    for (const key of signals) {
+      const matches = eligible.filter(item => item[key])
+      if (matches.length === 1) { selected = matches[0]; break }
+    }
   }
   const choices = candidates.map(({ id, title, company, readMeta }) => ({ id, title, company, chars: readMeta.originalChars }))
-  if (!selected) return { jd: '', title: '', company: '', candidates: choices,
+  if (!selected) return { ...empty, candidates: choices,
     error: candidateId ? '职位内容已变化，请重新读取后选择。' : incompleteScopes ? '部分职位内容超过扫描上限，请选择并核对预览，或手动粘贴完整职责和要求。' : choices.length ? '检测到多个职位区域，请选择要读取的职位。' : '未找到明确的当前职位详情，请先打开职位详情，或手动粘贴 JD。' }
   const { id, title, company, jd, technicalJd, technicalJdTruncated, readMeta } = selected
-  return { candidateId: id, title, company, jd, technicalJd, technicalJdTruncated, readMeta, candidates: choices }
+  return { candidateId: id, title, company, jd, technicalJd, technicalJdTruncated, readMeta, jobRouteId: currentJobId, candidates: choices }
 }

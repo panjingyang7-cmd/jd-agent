@@ -112,9 +112,12 @@ function parseExpression(text, section) {
   return groups.map(group => group.map(part => parseOption(part, explicitDepth(part) || depth)))
 }
 
+function alternativeKey({ terms, depth, actions = [], qualifiers = [] }) {
+  return JSON.stringify([terms[0], depth, actions, qualifiers])
+}
+
 function canonicalKey(alternatives) {
-  return JSON.stringify(alternatives.map(alternative => [alternative.terms[0], alternative.depth, alternative.actions || [], alternative.qualifiers || []])
-    .map(item => JSON.stringify(item)).sort())
+  return JSON.stringify(alternatives.map(alternativeKey).sort())
 }
 
 export function parseTechnicalRequirements(jd, { truncated = false, limit = MAX_JD_CHARS } = {}) {
@@ -157,7 +160,7 @@ export function parseTechnicalRequirements(jd, { truncated = false, limit = MAX_
           continue
         }
         for (const group of groups) {
-          const alternatives = [...new Map(group.map(option => [option.terms[0], option])).values()]
+          const alternatives = [...new Map(group.map(option => [alternativeKey(option), option])).values()]
           const key = `${kind}:${canonicalKey(alternatives)}`
           const prior = records.get(key)
           if (prior) {

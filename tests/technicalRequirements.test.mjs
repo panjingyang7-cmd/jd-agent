@@ -139,3 +139,42 @@ test('labeled browser fixtures map to their original technical queries', () => {
     }, fixture.id)
   }
 })
+
+test('an OR condition retains different experience and actions for the same technology', () => {
+  const cache = '必须有 Redis 缓存实操或 Redis 生产部署经验。'
+  const deployment = '必须有 Redis 生产部署经验或 Redis 缓存实操。'
+  const examples = [
+    '## 项目经历\n### 虚构预约服务\n- 本人使用 Redis 缓存预约查询。',
+    '## 项目经历\n### 虚构预约服务\n- 本人将 Redis 部署到生产环境。',
+  ]
+  for (const clause of [cache, deployment]) {
+    const parsed = parse(clause)
+    assert.equal(parsed.scopeComplete, true)
+    assert.equal(parsed.requirements.length, 1)
+    const [criterion] = parsed.requirements
+    assert.equal(criterion.hard, true)
+    assert.deepEqual(criterion.alternatives.map(option => [option.terms[0], option.depth, option.actions[0]]).sort(),
+      [['Redis', 'production', '部署'], ['Redis', 'project', '缓存']])
+    const score = resume => {
+      const facts = extractEngineeringFacts(resume, { includeProvenance: true })
+      return assessTechnicalMatch({ ...parsed, candidates: new Map([[criterion.id, facts]]), resumeAvailable: true, retrieval: 'keyword' })
+    }
+    for (const resume of examples) {
+      const result = score(resume)
+      assert.equal(result.score, 100, clause)
+      assert.equal(result.recommend, true, clause)
+    }
+    assert.equal(score('## 技能\n熟悉 Redis。').recommend, false, clause)
+  }
+
+  const reordered = parse(cache + '\n' + deployment)
+  assert.equal(reordered.requirements.length, 1)
+  assert.deepEqual(reordered.requirements[0].sources, [cache, deployment])
+  const aliases = parse('必须有 PostgreSQL 项目经验或 Postgres 项目经验。')
+  assert.equal(aliases.requirements[0].alternatives.length, 1)
+  const sameDepth = parse('必须有 Redis 缓存实操或 Redis 实际部署经验。')
+  assert.deepEqual(sameDepth.requirements[0].alternatives.map(option => [option.depth, option.actions[0]]),
+    [['project', '缓存'], ['project', '部署']])
+  const scoped = parse('必须有 Pydantic 请求校验实操或 Pydantic 校验实操。')
+  assert.deepEqual(scoped.requirements[0].alternatives.map(option => option.qualifiers?.map(group => group[0]) ?? []), [['请求'], []])
+})

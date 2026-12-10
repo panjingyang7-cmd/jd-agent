@@ -185,6 +185,16 @@ try {
   await expectScore(100)
   assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递$/)
   checks.push('separate deployment of another stack leaves a hard PostgreSQL gap at 95, with the quote intact and a positive production control')
+  const redisCache = '本人使用 Redis 缓存预约查询。'
+  await writeResume(['## 项目经历', '### 虚构预约项目', '- ' + redisCache].join('\n'))
+  for (const clause of ['必须有 Redis 缓存实操或 Redis 生产部署经验。', '必须有 Redis 生产部署经验或 Redis 缓存实操。']) {
+    await writeJd('任职要求：\n' + clause)
+    await expectScore(100)
+    assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递$/)
+    assert.match(await page.evaluate(`${match('.tech-match-coverage')}.textContent`), /已满足 1 项/)
+    assert.ok(await page.evaluate(`${match('.tech-match-items')}.textContent.includes(${JSON.stringify(redisCache)})`))
+  }
+  checks.push('same-stack OR alternatives count once and keep Redis caching evidence in both orders')
   if (withModel) {
     const stacks = ['Java', 'JavaScript', 'TypeScript', 'Go', 'Rust', 'Kotlin', 'Swift', 'PHP', 'Ruby', 'SQL',
       'PostgreSQL', 'MySQL', 'Oracle', 'Redis', 'MongoDB', 'SQLite', 'Spring Boot', 'FastAPI', 'Django', 'Flask',

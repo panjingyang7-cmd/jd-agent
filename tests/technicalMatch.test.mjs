@@ -274,3 +274,58 @@ test('the same denial forms preserve the difference between project work and pro
     assert.equal(judge(handsOn, project(`- ${clause}. I used PostgreSQL for an invoice API.`)).status, 'direct', clause)
   }
 })
+
+test('technical experience cannot borrow production deployment from another sequenced action', () => {
+  const postgres = criterion('postgres-prod', ['PostgreSQL', 'Postgres'], 'production')
+  const redis = criterion('redis-prod', ['Redis'], 'production')
+  for (const quote of [
+    '本人使用 PostgreSQL 实现预约接口后将 Redis 部署到生产环境。',
+    '本人使用 Postgres 实现预约接口以后把 Redis 部署到生产环境。',
+    '本人将 Redis 部署到生产环境前使用 PostgreSQL 实现预约接口。',
+    '本人使用 PostgreSQL 实现预约接口随后把 Redis 部署到生产环境。',
+    '本人先用 PostgreSQL 实现接口再将 Redis 部署到生产环境。',
+    '本人使用 PostgreSQL 实现预约接口随后成功将 Redis 部署到生产环境。',
+    '本人使用 PostgreSQL 实现预约接口后最终将 Redis 部署到生产环境。',
+    'I deployed Redis to production after I implemented the booking API using PostgreSQL.',
+    'I deployed Redis to production before using PostgreSQL to build the booking API.',
+    'I deployed Redis to production while using PostgreSQL to build a separate prototype.',
+  ]) {
+    const all = provenance(project(`- ${quote}`))
+    const scored = assess([postgres], [[postgres.id, all]], { hardEvidence: all })
+    assert.equal(scored.required[0].status, 'partial', quote)
+    assert.equal(scored.recommend, false, quote)
+    assert.equal(scored.hardGaps[0].evidence[0].quote, quote)
+    assert.equal(judge(redis, project(`- ${quote}`)).status, 'direct', quote)
+  }
+  assert.equal(judge(postgres, project('- I deployed PostgreSQL to production after building an API with Redis.')).status, 'direct')
+  assert.equal(judge(postgres, project('- I deployed PostgreSQL to production after the rehearsal.')).status, 'direct')
+  const separateTest = judge(postgres, project('- I deployed PostgreSQL to production after I used Redis in a test environment.'))
+  assert.equal(separateTest.status, 'direct')
+  assert.equal(separateTest.evidence[0].excerpt, 'I deployed PostgreSQL to production')
+  for (const quote of [
+    '本人在生产环境部署 PostgreSQL，实际只在测试环境演练。',
+    '本人在生产环境部署 PostgreSQL 后实际只在测试环境演练。',
+    '本人使用 Redis 开发接口后李某在生产环境部署 PostgreSQL。',
+    '本人使用 Redis 开发接口随后李某在生产环境部署 PostgreSQL。',
+    'I used Redis to build an API before Alex deployed PostgreSQL to production.',
+    'I deployed PostgreSQL to production while it only ran in staging.',
+    'I deployed PostgreSQL to production while I actually only ran it in staging.',
+    'I deployed PostgreSQL to production while the deployment was actually only in staging.',
+    '本人在生产环境部署 PostgreSQL 随后它仅在测试环境运行。',
+  ]) {
+    assert.notEqual(judge(postgres, project(`- ${quote}`)).status, 'direct', quote)
+  }
+  for (const quote of [
+    'I deployed PostgreSQL to production while I only used Redis in staging.',
+    'I deployed PostgreSQL to production while I tested it only in staging.',
+  ]) {
+    assert.equal(judge(postgres, project(`- ${quote}`)).status, 'direct', quote)
+  }
+  const qualified = criterion('qualified', ['Redis'], 'production', {
+    alternatives: [{ terms: ['Redis'], depth: 'production', actions: ['部署'], qualifiers: [['预约接口']] }],
+  })
+  assert.equal(judge(qualified, project('- 本人使用 PostgreSQL 实现预约接口后将 Redis 部署到生产环境。')).status, 'partial')
+  assert.equal(judge(qualified, project('- 本人将预约接口所用 Redis 部署到生产环境。')).status, 'direct')
+  const docker = criterion('docker', ['Docker'], 'production')
+  assert.equal(judge(docker, project('- 本人使用 Docker 将预约服务部署到生产环境。')).status, 'direct')
+})

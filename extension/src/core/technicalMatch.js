@@ -15,6 +15,12 @@ const ACTION = /(?:使用|接入|实现|校验|部署|开发|配置|上线|接�
 const DEPLOYMENT = /部署|上线|\b(?:deploy(?:ed|ing|ment)?|launch(?:ed|ing)?|releas(?:e|ed|ing))\b/i
 const PRODUCTION = /生产(?:环境|部署)|线上(?:环境|服务)|上线|\b(?:production|live systems?)\b/i
 const PRODUCTION_ACTION = /(?:部署|上线|发布)(?:到|至|在|于)\s*(?:正式)?(?:生产环境|线上(?:环境|服务))|在(?:正式)?(?:生产环境|线上(?:环境|服务))(?:中)?\s*(?:已|实际)?(?:部署|上线|运行|运维|维护|排障)|(?:已|成功)(?:正式)?上线(?=了|并|后|$)|^(?:i\s+(?:(?:have|successfully|personally)\s+)*)?(?:deployed|released|launched|operated|ran|maintained)\b[^.;,]{0,90}\b(?:to|in|on)\s+(?:the\s+)?(?:production|live systems?)\b/i
+const ACTION_SEQUENCE = /随后|然后|接着|之[前后]|以[前后]|[前后再](?=\s*(?:本人|我(?![们司方校组]))?\s*(?:(?:才|再|就|成功|最终|实际|正式)\s*)*(?:将|把|在|由|使用|利用|通过|用|部署|上线|发布|开发|实现|配置|维护|验证|为|进行|执行|\p{Script=Han}{1,4}(?:某|工|老师)(?=在|将|把|部署)))|\b(?:before|after|while|(?:and\s+)?then)\b/iu
+const IMPLIED_ACTOR_ACTION = /^(?:(?:才|再|就|成功|最终|实际|正式|已)\s*)*(?:将|把|在|使用|利用|通过|用|部署|上线|发布|\b(?:deployed|released|launched|operated|ran|maintained)\b)/i
+const SCOPE_CORRECTION = /^(?:实际|事实上|仅在|只在|\b(?:actually|in fact|only)\b)/i
+const SCOPE_LIMITER = /实际|仅在|只在|\b(?:only|actually|in fact)\b/i
+const DEPLOYMENT_REFERENCE = /它|(?:该|本次)(?:部署|上线|服务|实例)|\b(?:it|(?:the|this|that) (?:deployment|rollout|release|service|system|instance))\b/i
+const RUNTIME_SCOPE = /运行|运维|发布|\b(?:ran|run(?:s|ning)?|operat(?:e[ds]?|ing|ion)|rollout|(?:was|is) (?:(?:actually|only) )*(?:in|on))\b/i
 const SANDBOX = /测试环境|预发环境|开发环境|模拟|演练|仿真|\b(?:staging|sandbox|simulation|mock|test environment)\b/i
 const OTHER_ENVIRONMENT = /(?:在|到|至|于)(?:测试|预发|开发)环境|非生产环境|生产环境以外|\b(?:(?:to|in|on) (?:the )?(?:staging|sandbox|test environment|development environment)|outside (?:of )?(?:the )?production(?: environment)?)\b/gi
 const TRAINING = /课堂|培训|练习|实验课|\b(?:training exercise|tutorial|classroom|practice exercise)\b/i
@@ -57,6 +63,33 @@ function evidenceRecord(fact, role, excerpt) {
     roleEvidence: fact.roleEvidence || '', strength: fact.strength }
 }
 
+function matchesActionScope(text, actions, qualifiers) {
+  return (!actions || actions.some(action => action.test(text))) &&
+    qualifiers.every(group => group.some(term => term.test(text)))
+}
+
+function limitsProductionScope(step, terms) {
+  if (!SANDBOX.test(step)) return false
+  if (SCOPE_CORRECTION.test(step)) return true
+  return SCOPE_LIMITER.test(step) && (DEPLOYMENT.test(step) || RUNTIME_SCOPE.test(step)) &&
+    (DEPLOYMENT_REFERENCE.test(step) || terms.some(term => term.test(step)))
+}
+
+function productionExcerpt(quote, clause, terms, actions, qualifiers) {
+  const steps = clause.split(ACTION_SEQUENCE).map(part => part.trim())
+  // Preserve explicit corrections outside this action, including punctuation-separated notes.
+  if (SANDBOX.test(normalize(quote).replace(clause, '')) ||
+      steps.some(step => limitsProductionScope(step, terms))) return undefined
+
+  return steps.find((step, index) => {
+    // Later actions may name another person. Carry the role only across an explicit
+    // first-person phrase or a continuation that starts with the action itself.
+    const ownAction = index === 0 || SELF.test(step) || ROLE.test(step) || IMPLIED_ACTOR_ACTION.test(step)
+    return ownAction && !SANDBOX.test(step) && PRODUCTION_ACTION.test(step) &&
+      terms.some(term => term.test(step)) && matchesActionScope(step, actions, qualifiers)
+  })
+}
+
 function judgeExcerpt(fact, { depth, terms, actions, qualifiers }, clause, following) {
   if (!terms.some(term => term.test(clause))) return null
   const declaredRole = normalize(fact.roleEvidence || '').replace(/^[^:]*:\s*/, '')
@@ -65,8 +98,7 @@ function judgeExcerpt(fact, { depth, terms, actions, qualifiers }, clause, follo
   const contextualRole = declaredRoleMatch && PROJECT_ROLE.test(declaredRole.slice(declaredRoleMatch[0].length).trim()) ? declaredRoleMatch[1] : ''
   const otherOwner = OTHER_OWNER.test(clause) || (OWNER_FOLLOWUP.test(following || '') && OTHER_OWNER.test(following))
   const role = otherOwner ? '未明确' : inlineRole || (SELF.test(clause) ? '本人' : contextualRole || '未明确')
-  const evidence = evidenceRecord(fact, role, clause)
-  const result = (status, reason) => ({ status, reason, evidence })
+  const result = (status, reason, excerpt = clause) => ({ status, reason, evidence: evidenceRecord(fact, role, excerpt) })
   if (otherOwner) return result('unverified', 'other-owner')
   if (AMBIGUOUS_ENGLISH_NEGATION.test(clause)) return result('unverified', 'denial-only')
   const clauseDenied = CHINESE_DENIAL.test(clause) || ENGLISH_NEGATION.test(clause) || ENGLISH_DENIAL.test(clause)
@@ -85,15 +117,15 @@ function judgeExcerpt(fact, { depth, terms, actions, qualifiers }, clause, follo
   const projectAction = fact.source === 'project' && !!fact.project && !SKILL.test(clause) && !STUDY.test(clause) && !TRAINING.test(clause) && ACTION.test(clause)
   const personalProject = projectAction && role !== '未明确'
   const skill = SKILL.test(clause) || STUDY.test(clause) || (fact.source === 'skills' && fact.strength === 'listed')
-  const exactAction = !actions || actions.some(action => action.test(clause))
-  const exactScope = qualifiers.every(group => group.some(term => term.test(clause)))
-  if (depth === 'knowledge' && (personalProject || (skill && !STUDY.test(clause))) && exactAction && exactScope) {
+  const withinActionScope = matchesActionScope(clause, actions, qualifiers)
+  if (depth === 'knowledge' && (personalProject || (skill && !STUDY.test(clause))) && withinActionScope) {
     return result('direct', 'knowledge-supported')
   }
-  if (personalProject && exactAction && exactScope) {
+  if (personalProject && withinActionScope) {
     if (depth === 'project') return result('direct', 'project-supported')
-    if (depth === 'production' && !denial && PRODUCTION_ACTION.test(clause) && !SANDBOX.test(fact.evidence)) {
-      return result('direct', 'production-supported')
+    if (depth === 'production' && !denial) {
+      const deployment = productionExcerpt(fact.evidence, clause, terms, actions, qualifiers)
+      if (deployment) return result('direct', 'production-supported', deployment)
     }
   }
   if (skill || personalProject) return result('partial', 'depth-or-action-gap')

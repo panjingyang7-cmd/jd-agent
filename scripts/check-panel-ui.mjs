@@ -170,6 +170,21 @@ try {
   await expectScore(100)
   assert.ok(await page.evaluate(`${match('.tech-match-status')}.textContent.includes('仅核对可确认范围')`))
   assert.doesNotMatch(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递/)
+  const otherSkills = skills.replace('、PostgreSQL', '')
+  const appointment = otherSkills + '\n## 项目经历\n### 虚构预约服务\n- '
+  const sequenced = '本人使用 PostgreSQL 实现预约接口后将 Redis 部署到生产环境。'
+  const nineSkills = [...soft.filter(name => name !== 'PostgreSQL'), 'Django']
+  await writeJd(['任职要求：', ...nineSkills.map(name => `熟悉 ${name}。`), '必须有 PostgreSQL 生产部署经验。'].join('\n'))
+  await writeResume(appointment + sequenced)
+  await expectScore(95)
+  assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /技术匹配度较高$/)
+  assert.match(await page.evaluate(`${match('.tech-match-coverage')}.textContent`), /部分支持 1 项/)
+  assert.equal(await page.evaluate(`${match('.tech-match-gap')}.textContent`), '1 项硬性要求待核对')
+  assert.ok(await page.evaluate(`${match('.tech-match-items')}.textContent.includes(${JSON.stringify(sequenced)})`))
+  await writeResume(appointment + '本人将 PostgreSQL 部署到生产环境。')
+  await expectScore(100)
+  assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递$/)
+  checks.push('separate deployment of another stack leaves a hard PostgreSQL gap at 95, with the quote intact and a positive production control')
   await writeJd('')
   assert.match(await page.evaluate(`${match('.tech-match-status')}.textContent`), /粘贴 JD/)
   await writeJd('福利待遇：\n弹性工作。')

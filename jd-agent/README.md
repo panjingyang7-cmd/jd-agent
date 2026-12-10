@@ -1,12 +1,32 @@
 # JD Agent · DeepSeek Harness 插件
 
-在 DSH 页面或对话中，将本地简历与岗位 JD 组合为可核对的求职开场白。适合主要在 DSH 工作、希望使用当前模型配置的人；需要直接读取 BOSS 页面和填入聊天框时，可使用[浏览器扩展](../extension/README.md)。
+在 DSH 页面或对话中，将本地简历与岗位 JD 组合为可核对的求职开场白。适合主要在 DSH 工作、希望使用当前模型配置的人；需要直接读取 BOSS 页面和填入聊天框时，可使用[浏览器扩展](https://github.com/panjingyang7-cmd/jd-agent/blob/main/extension/README.md)。
 
-[为什么选择 JD Agent](../docs/WHY_JD_AGENT.md) · [工程事实策略](../docs/ENGINEERING_MATCHING.md) · [项目首页](../README.md)
+[为什么选择 JD Agent](https://github.com/panjingyang7-cmd/jd-agent/blob/main/docs/WHY_JD_AGENT.md) · [工程事实策略](https://github.com/panjingyang7-cmd/jd-agent/blob/main/docs/ENGINEERING_MATCHING.md) · [项目首页](https://github.com/panjingyang7-cmd/jd-agent)
+
+## 安装与版本
+
+DSH 插件包：`dsh-plugin-jd-agent`，版本 **1.5.1**，MIT。源码位于仓库的 `jd-agent/` 子目录；仓库根目录是浏览器扩展工作区，不能作为 DSH 插件直接安装。当前采用 Git 来源分发，尚未发布 npm 包。
+
+在支持自定义索引的 DSH 中，启用「Custom plugin indexes / 自定义插件索引」，进入「发现」，添加：
+
+```text
+https://raw.githubusercontent.com/panjingyang7-cmd/jd-agent/main/docs/dsh/index.json
+```
+
+搜索 **JD Agent**，核对来源后安装并按 DSH 提示重启。索引将安装源固定到具体提交与 `jd-agent/` 子目录。该索引由本项目维护，不代表已被其他市场审核收录。
+
+命令行安装同一发布版本：
+
+```sh
+dsh plugin --profile web add 'git+https://github.com/panjingyang7-cmd/jd-agent.git#v1.5.1&path:/jd-agent'
+```
+
+`web` 应替换为实际使用的 profile；桌面端可优先使用「发现」安装。安装后需要配置简历，不能直接使用维护者的经历。若已安装旧的 `@local/jd-agent`，先保留自己的 `resume.md`，通过 DSH 停用旧实例后再启用新版，避免重复注册；不要把个人文件上传到市场。
 
 ## 准备简历
 
-将 `resume.example.md` 复制为本目录的 `resume.md`，替换为自己的经历。示例为虚构资料，真实 `resume.md` 已被 Git 忽略，不要提交。
+在 DSH 插件详情或安装目录中找到本插件的文件夹，将 `resume.example.md` 复制为同目录的 `resume.md`，替换为自己的经历。示例为虚构资料，真实 `resume.md` 已被 Git 忽略，不要提交。
 
 工具每次读取该文件；修改并保存后，下次调用即可使用。PDF 请先导出文字并核对排版；浏览器扩展另有本地 PDF / DOCX 解析入口。
 
@@ -48,4 +68,4 @@
 
 修改 `resume.md` 不需要重装；修改 Host 代码、生成逻辑或页面代码后，需要按 DSH 的加载方式重新构建或重启。浏览器与 DSH 是独立入口，浏览器实拍不代表 DSH 的端到端实测。
 
-[验证与限制](../docs/EVALUATION.md) · [贡献指南](../CONTRIBUTING.md)
+[验证与限制](https://github.com/panjingyang7-cmd/jd-agent/blob/main/docs/EVALUATION.md) · [贡献指南](https://github.com/panjingyang7-cmd/jd-agent/blob/main/CONTRIBUTING.md)

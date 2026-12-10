@@ -74,6 +74,8 @@ JD Agent 会建立“岗位条件 → 简历原文 → 草稿”的对照。例�
 
 [完整安装与故障排查](docs/INSTALL.md) · [扩展使用手册](extension/README.md) · [DSH 插件](jd-agent/README.md)
 
+DSH 用户可添加[项目插件索引](https://raw.githubusercontent.com/panjingyang7-cmd/jd-agent/main/docs/dsh/index.json)，在「发现」中安装 JD Agent。使用自备模型与本地简历；[DSH 安装说明](jd-agent/README.md#安装与版本) · [社区市场提交渠道](docs/dsh/README.md)。
+
 ## 数据、费用与使用边界
 
 - **本机处理**：简历解析、页面文字读取、设置与草稿保存；读取页面本身不调用模型。

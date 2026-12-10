@@ -2,7 +2,7 @@
  * JD Agent — 把招聘软件上的 JD 和候选人的最新简历合成为一条可直接发送给 HR 的
  * BOSS 直聘打招呼。
  *
- * Host-only bundle：注册模型工具 `jd_agent`。工具内部读取随包发布的 resume.md，
+ * 注册模型工具 `jd_agent` 与页面通道。工具内部读取用户自行配置的 resume.md，
  * 通过当前会话的模型（或 profile 默认模型）生成打招呼正文，并原样返回。
  */
 
@@ -82,7 +82,7 @@ const SYSTEM_PROMPT = `你是一名很会帮人写 BOSS 直聘打招呼的求职
 <resume>
 `
 
-/** 读取随包发布的简历正文。每次调用都读取，替换 resume.md 后下次调用即生效。 */
+/** 读取用户配置的简历正文；真实 resume.md 不随包分发。 */
 async function loadResume() {
   try {
     const text = await readFile(fileURLToPath(RESUME_URL), 'utf8')

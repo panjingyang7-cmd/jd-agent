@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "JD Agent",
-    "description": "Turns a pasted job description plus your resume into a ready-to-send first message for a BOSS Zhipin recruiter. The JD button at the sidebar foot opens a standalone page (paste the JD on the left, three variants on the right, one-click copy); you can also paste a JD or send a screenshot in chat. A built-in check blocks metrics, questions, and template phrases. Generation uses the model you pick and never sends messages for you."
+    "description": "Draft 1–3 recruiter greetings from a local resume and a job description, with project and achievement evidence. Includes a standalone page, a chat tool and JD screenshot transcription. Uses your DSH model configuration. Rule checks have limits: review facts before sending. Never sends messages automatically."
   }
 }

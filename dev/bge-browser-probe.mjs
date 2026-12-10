@@ -5,8 +5,24 @@ import { extractEngineeringFacts } from './core/engineering.js'
 import { assessTechnicalMatch } from './core/technicalMatch.js'
 import { parseTechnicalRequirements } from './core/technicalRequirements.js'
 
+// Repeat each ranking in proportion to its weight. The common scale cancels
+// in RRF, so every trial uses the production fusion code and the same k.
+const BLEND_VOTES = {
+  hybrid: [1, 1],
+  'hybrid-sparse-75': [3, 1],
+  'hybrid-dense-75': [1, 3],
+}
+
 function requireThat(condition, message) {
   if (!condition) throw new Error(message)
+}
+
+function matchesAnnotation(actual, expected) {
+  return actual.terms[0] === expected.terms[0] && actual.depth === expected.depth &&
+    expected.terms.every(term => actual.terms.includes(term)) &&
+    (expected.actions ?? []).every(action => actual.actions?.includes(action)) &&
+    (expected.qualifiers ?? []).every(group => actual.qualifiers?.some(actualGroup =>
+      group.every(term => actualGroup.includes(term))))
 }
 
 async function localAsset(name) {
@@ -25,6 +41,9 @@ async function runProbe() {
   })
   const fixtureResponse = await localAsset('technical-matching-probe.json')
   const fixtures = await fixtureResponse.json()
+  requireThat(fixtures.some(fixture => fixture.expectedOutcome?.highMatch && fixture.expectedOutcome.recommend) &&
+    fixtures.some(fixture => fixture.expectedOutcome?.highMatch && !fixture.expectedOutcome.recommend),
+    'Missing independently labeled high-score recommendation and hard-gap controls')
   const model = await loadBgeModel(new URL('./', import.meta.url))
   const loaded = performance.now()
   const tokenLengths = []
@@ -44,29 +63,38 @@ async function runProbe() {
       const requirements = parsed.requirements.filter(item => item.section !== 'duties')
       const facts = extractEngineeringFacts(fixture.resume, { includeProvenance: true, matchTechnicalLine: matchCriterionLines(requirements) })
       const factByLabel = new Map()
-      const evidence = []
       for (const [id, marker] of Object.entries(fixture.evidence)) {
         const matches = facts.filter(fact => fact.evidence.includes(marker))
         requireThat(matches.length === 1, `Expected one source quote for ${id}`)
         factByLabel.set(id, matches[0])
-        evidence.push({ id, vector: await encode(matches[0].evidence) })
       }
+      const labelByFactId = new Map([...factByLabel].map(([label, fact]) => [fact.id, label]))
+      requireThat(labelByFactId.size === facts.length && factByLabel.size === facts.length,
+        `Every extracted candidate must have a unique label in ${fixture.id}`)
+      // Ranking ties use the same order as the actual evidence extractor.
+      const evidence = []
+      for (const fact of facts) evidence.push({ id: labelByFactId.get(fact.id), vector: await encode(fact.evidence) })
       requireThat(parsed.scopeComplete && requirements.length === fixture.queries.length, `JD parser changed the assessed scope in ${fixture.id}`)
       const fixtureRows = []
       for (const [index, query] of fixture.queries.entries()) {
         const requirement = requirements[index]
         requireThat(requirement.text === query.source && requirement.section === query.section && requirement.hard === query.hard,
           `Missing or reclassified JD requirement ${index + 1} in ${fixture.id}`)
-        requireThat(JSON.stringify(requirement.alternatives.map(item => [item.terms[0], item.depth])) ===
-          JSON.stringify(query.alternatives.map(item => [item.terms[0], item.depth])), `Incorrect JD criterion ${index + 1} in ${fixture.id}`)
+        requireThat(requirement.alternatives.length === query.alternatives.length &&
+          requirement.alternatives.every((item, index) => matchesAnnotation(item, query.alternatives[index])),
+          `Incorrect JD criterion ${index + 1} in ${fixture.id}`)
         const labels = [...query.gold, ...query.confusable]
-        requireThat(new Set(labels).size === labels.length && labels.every(id => Object.hasOwn(fixture.evidence, id)), 'Invalid evidence labels')
+        requireThat(new Set(labels).size === labels.length && labels.every(id => Object.hasOwn(fixture.evidence, id)) &&
+          (query.expected === 'direct') === (query.gold.length > 0), 'Invalid evidence labels')
         const vector = await encode(requirement.queryText)
         const sparse = rank(evidence, candidate => lexicalDot(vector.sparse, candidate.sparse))
         const dense = rank(evidence, candidate => dot(vector.dense, candidate.dense))
         const keywordQuery = keywords(evidenceQuery(requirement).keywordText)
         const keyword = rank(evidence, candidate => lexicalDot(keywordQuery, candidate.keywords))
-        const methods = Object.fromEntries(Object.entries({ keyword, sparse, dense, hybrid: fuse(sparse, dense) }).map(([method, ranking]) => {
+        const hybrids = Object.fromEntries(Object.entries(BLEND_VOTES).map(([method, [sparseVotes, denseVotes]]) => [
+          method, fuse(...Array(sparseVotes).fill(sparse), ...Array(denseVotes).fill(dense)),
+        ]))
+        const methods = Object.fromEntries(Object.entries({ keyword, sparse, dense, ...hybrids }).map(([method, ranking]) => {
           const top = ranking.slice(0, EVIDENCE_LIMIT)
           return [method, { top, hits: query.gold.filter(id => top.includes(id)).length, hardDistractorHits: query.hard ? query.confusable.filter(id => top.includes(id)).length : 0 }]
         }))
@@ -74,22 +102,47 @@ async function runProbe() {
       }
       rows.push(...fixtureRows)
 
-      const assess = (retrieval, select) => assessTechnicalMatch({ requirements, retrieval, scopeComplete: parsed.scopeComplete, resumeAvailable: true, hardEvidence: [...factByLabel.values()],
+      const assess = (retrieval, select) => assessTechnicalMatch({ requirements, retrieval, scopeComplete: parsed.scopeComplete, resumeAvailable: true, hardEvidence: facts,
         candidates: new Map(requirements.map((item, index) => [item.id, select(fixtureRows[index])])) })
-      const allFacts = assess('hybrid', () => [...factByLabel.values()])
+      const allFacts = assess('hybrid', () => facts)
+      const { highMatch, recommend } = fixture.expectedOutcome
+      requireThat(allFacts.highMatch === highMatch && allFacts.recommend === recommend,
+        `Evidence classifier disagrees with the full-pool recommendation annotation in ${fixture.id}`)
       const allById = new Map([...allFacts.required, ...allFacts.preferred].map(item => [item.id, item.status]))
       requireThat(requirements.every((item, index) => allById.get(item.id) === fixture.queries[index].expected),
         `Evidence classifier misses a complete-pool annotation in ${fixture.id}`)
       const queryById = new Map(requirements.map((item, index) => [item.id, index + 1]))
-      for (const retrieval of Object.keys(fixtureRows[0].methods)) {
-        const result = assess(retrieval, row => row.methods[retrieval].top.map(id => factByLabel.get(id)))
-        const checks = [...result.required, ...result.preferred].map(item => ({ query: queryById.get(item.id), status: item.status, reason: item.reason }))
-        const falseHardMatches = result.required.filter(item => item.hard && item.status === 'direct' && allById.get(item.id) !== 'direct').length
-        assessments.push({ fixture: fixture.id, retrieval, score: result.score, recommend: result.recommend,
-          falseHardMatches, falseRecommendations: Number(result.recommend && !allFacts.recommend), checks })
+      for (const method of Object.keys(fixtureRows[0].methods)) {
+        const retrieval = Object.hasOwn(BLEND_VOTES, method) ? 'hybrid' : method
+        const result = assess(retrieval, row => row.methods[method].top.map(id => factByLabel.get(id)))
+        const checks = [...result.required, ...result.preferred].map(item => ({
+          query: queryById.get(item.id), hard: item.hard, status: item.status, reason: item.reason,
+          evidence: item.evidence.map(proof => labelByFactId.get(proof.id)),
+        }))
+        const falseHardMatches = checks.filter(item => item.hard && item.status === 'direct' &&
+          !item.evidence.some(label => fixture.queries[item.query - 1].gold.includes(label))).length
+        assessments.push({ fixture: fixture.id, method, retrieval, score: result.score, highMatch: result.highMatch, recommend: result.recommend,
+          expectedRecommendation: recommend, falseHardMatches, falseRecommendations: Number(result.recommend && !recommend),
+          unsupportedRecommendations: Number(result.recommend && falseHardMatches > 0),
+          missedRecommendations: Number(!result.recommend && recommend), checks })
       }
     }
-    return { rows, assessments }
+    const comparison = Object.fromEntries(Object.keys(rows[0].methods).map(method => {
+      const totals = { hitsAt3: 0, gold: 0, hardDistractorsAt3: 0, falseHardMatches: 0, falseRecommendations: 0, unsupportedRecommendations: 0, missedRecommendations: 0 }
+      for (const row of rows) {
+        totals.hitsAt3 += row.methods[method].hits
+        totals.gold += row.goldCount
+        totals.hardDistractorsAt3 += row.methods[method].hardDistractorHits
+      }
+      for (const assessment of assessments.filter(item => item.method === method)) {
+        totals.falseHardMatches += assessment.falseHardMatches
+        totals.falseRecommendations += assessment.falseRecommendations
+        totals.unsupportedRecommendations += assessment.unsupportedRecommendations
+        totals.missedRecommendations += assessment.missedRecommendations
+      }
+      return [method, totals]
+    }))
+    return { blendVotes: BLEND_VOTES, comparison, rows, assessments }
   }
 
   try {

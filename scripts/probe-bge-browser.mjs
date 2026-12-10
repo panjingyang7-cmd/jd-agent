@@ -61,7 +61,7 @@ const server = createServer((request, response) => {
 })
 
 const profile = await mkdtemp(join(build, 'bge-chromium-profile-'))
-let browser, browserExit, cdp, stderr = ''
+let browser, browserExit, cdp, report, stderr = ''
 try {
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
@@ -98,18 +98,27 @@ try {
   await browserCall(cdp.evaluate('globalThis.bgeProbe.then(result => { globalThis.bgeResult = result }); true'))
   const outcome = await waitFor('globalThis.bgeResult', 120000)
   if (outcome.error) throw new Error(outcome.error)
-  const { product: chromium } = await cdp.send('Browser.getVersion')
-  const report = { model: 'gpahal/bge-m3-onnx-int8@2b34e84df040034d4b9eabb62383a87c18955822', runtimeVersions,
+  const { product: chromium } = await browserCall(cdp.send('Browser.getVersion'))
+  report = { model: 'gpahal/bge-m3-onnx-int8@2b34e84df040034d4b9eabb62383a87c18955822', runtimeVersions,
     scope: 'loopback static browser probe, not an installed extension', provider: 'WASM (single thread)',
     chromium, policyWithoutWasm, modelBytes, runtimeBytes, ...outcome.result }
-  await writeFile(reportPath, JSON.stringify(report, null, 2) + '\n')
-  console.log(JSON.stringify(report, null, 2))
 } finally {
+  const running = () => browser?.pid && browser.exitCode === null && browser.signalCode === null
+  if (running() && cdp) {
+    cdp.send('Browser.close').catch(() => {})
+    await Promise.race([browserExit, delay(4000, undefined, { ref: false })])
+  }
+  for (const signal of ['SIGTERM', 'SIGKILL']) {
+    if (!running()) break
+    browser.kill(signal)
+    await Promise.race([browserExit, delay(2000, undefined, { ref: false })])
+  }
   cdp?.close()
-  if (browser && browser.exitCode === null && browser.signalCode === null) browser.kill()
-  await browserExit
   const serverClosed = new Promise(resolve => server.close(resolve))
   server.closeAllConnections()
   await serverClosed
-  await rm(profile, { recursive: true, force: true })
+  if (running()) throw new Error('Isolated Chromium did not exit; the temporary profile was left for inspection')
+  await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 })
 }
+await writeFile(reportPath, JSON.stringify(report, null, 2) + '\n')
+console.log(JSON.stringify(report, null, 2))

@@ -123,12 +123,19 @@ test('cut and previously truncated scope never allows a high match to recommend'
   assert.deepEqual(parseTechnicalRequirements('').requirements, [])
 })
 
-test('both independently labeled browser fixtures map to their original technical queries', () => {
+test('labeled browser fixtures map to their original technical queries', () => {
   const fixtures = JSON.parse(readFileSync(new URL('../examples/technical-matching-probe.json', import.meta.url), 'utf8'))
   for (const fixture of fixtures) {
     const parsed = parseTechnicalRequirements(fixture.jd)
     assert.equal(parsed.scopeComplete, true, fixture.id)
     assert.deepEqual(parsed.requirements.map(item => [item.section, item.hard, item.queryText]),
       fixture.queries.map(item => [item.section, item.hard, item.source]), fixture.id)
+    const required = fixture.queries.filter(item => item.section === 'requirements')
+    const points = required.reduce((total, item) => total + (item.expected === 'direct' ? 1 : item.expected === 'partial' ? 0.5 : 0), 0)
+    const highMatch = points > required.length * 0.8
+    assert.deepEqual(fixture.expectedOutcome, {
+      highMatch,
+      recommend: highMatch && required.every(item => !item.hard || item.expected === 'direct'),
+    }, fixture.id)
   }
 })

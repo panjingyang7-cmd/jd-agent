@@ -1,7 +1,7 @@
 /** Pure evidence planning shared with the independently packaged DSH plugin (matching.js). */
 import { engineeringPlan, engineeringInstructions } from './engineering.js'
 export { engineeringAngles, variantEvidence, writingResume, checkEngineeringEvidence, checkMetricScope, stripVerifiedNumbers, hasUnsupportedClaim } from './engineering.js'
-export const MATCHING_VERSION = 4
+export const MATCHING_VERSION = 6
 
 export function matchingContext(jd, resume) {
   // Cache identity only, not a security hash. Include both inputs so a changed resume invalidates the plan.

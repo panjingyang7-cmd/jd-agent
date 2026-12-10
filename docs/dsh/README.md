@@ -16,6 +16,8 @@ https://raw.githubusercontent.com/panjingyang7-cmd/jd-agent/main/docs/dsh/index.
 
 [dsh-market 网站](https://dshmarket.com/)使用 awesome-dsh-plugin 社区目录，提交入口为 [awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)。按其[贡献指南](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md)，新增一个 YAML 文件，通过 PR 审核；合并前不属于已收录。
 
+2026-12-10 已通过浏览器登录账号 `fatpigshi` 提交 [PR #22251](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/22251)。提交只新增下面的一份六行 YAML；审核与检查结果以 PR 页面为准。已提交不表示已合并、被市场索引或获得推荐。
+
 本目录的 [`panjingyang7-cmd__jd-agent--jd-agent.yml`](panjingyang7-cmd__jd-agent--jd-agent.yml) 是已准备的条目，目标路径为：
 
 ```text
@@ -29,4 +31,4 @@ data/plugins/panjingyang7-cmd__jd-agent--jd-agent.yml
 - [dsh.so](https://www.dsh.so/) 接收公开 GitHub 仓库地址并审核，也通过 `dsh-plugin` topic 发现项目。
 - [DSH Marketplace](https://dshmarketplace.dev/submit) 支持仓库检查与人工提交；其目录与 dsh-market 的社区注册表是不同渠道。
 
-本文件只提供提交材料和渠道说明，不代表已提交、通过审核或已在市场检索到。收录状态应以公开 PR、审核回执和市场检索结果为准。
+本页记录 dsh-market 的实际投稿与其他渠道的提交方法。其他社区市场尚未在本页记录提交回执；收录状态以公开 PR、审核回执和市场检索结果为准。

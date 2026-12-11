@@ -27,18 +27,38 @@ def write_json(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 
 
-def source_files(root):
+def private_or_generated(name):
+    name = name.lower()
+    filename = Path(name).name
+    return (name in {'jd-agent/resume.md', 'extension/resume.md', 'dev/sample-resume.pdf', 'dev/sample-resume.docx'}
+            or name.startswith(('build/', 'dist/')) or filename == '.env' or filename.startswith('.env.')
+            or filename.endswith(('.key', '.pem')))
+
+
+def extension_source_paths(root):
     source = root / 'extension'
-    result = {}
+    if source.is_symlink():
+        raise ValueError('Extension source directory is a link')
+    files = []
     for path in sorted(source.rglob('*')):
         if path.is_symlink() or not path.resolve().is_relative_to(source.resolve()):
             raise ValueError('Extension source contains a link outside its directory')
+        name = path.relative_to(root).as_posix()
+        if private_or_generated(name):
+            raise ValueError('Private/generated path in extension source: ' + name)
         if path.is_file():
-            result[path.relative_to(source).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
-    return result
+            files.append(path)
+    return files
+
+
+def source_files(root):
+    source = root / 'extension'
+    return {path.relative_to(source).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+            for path in extension_source_paths(root)}
 
 
 def validate(root, tag=None):
+    extension_source_paths(root)
     version = read_json(root / 'extension/manifest.json')['version']
     if not re.fullmatch(r'\d+\.\d+\.\d+', version):
         raise ValueError('Extension version must be x.y.z')
@@ -56,8 +76,7 @@ def validate(root, tag=None):
             raise ValueError('Shared module or DSH package list differs: ' + name)
     tracked = subprocess.check_output(['git', 'ls-files', '-z'], cwd=root).decode('utf-8').split('\0')
     for name in tracked:
-        path = Path(name)
-        if name == 'jd-agent/resume.md' or name.startswith(('build/', 'dist/')) or path.name == '.env' or path.name.startswith('.env.') or path.suffix in {'.key', '.pem'}:
+        if private_or_generated(name):
             raise ValueError('Private/generated file is tracked: ' + name)
     return version
 
@@ -208,9 +227,10 @@ def main():
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(f'# JD Agent v{version}\n\n{section}\n\n自动化检查与扩展打包已通过。真实模型质量与实站兼容性以版本说明和公开评测为准。\n\n下载 ZIP，覆盖浏览器实际加载的扩展目录，再重新加载扩展并刷新 BOSS 页面。\n', encoding='utf-8')
     else:
-        version = validate(ROOT, getattr(args, 'tag', None))
         if args.command == 'prepare':
             (ROOT / PREPARED).unlink(missing_ok=True)
+        version = validate(ROOT, getattr(args, 'tag', None))
+        if args.command == 'prepare':
             for command in [ ['node', '--test', *[str(path) for path in sorted((ROOT / 'tests').glob('*.test.mjs'))]], [sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_workflow.py'], ['node', 'scripts/check.mjs'], ['git', 'diff', '--check'], [sys.executable, 'scripts/pack-extension.py', '--sync-local'] ]:
                 subprocess.run(command, cwd=ROOT, check=True)
             receipt = {'version': version, 'files': source_files(ROOT), 'browserMockChecked': args.browser}

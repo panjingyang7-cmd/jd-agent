@@ -128,17 +128,42 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual((self.target / 'panel.html').read_text(), 'old panel')
         self.assertFalse((self.root / 'build/installed-extension.json').exists())
 
-    def test_zip_is_reproducible_when_only_file_timestamps_change(self):
+    def prepare_packaging_script(self):
         (self.root / 'scripts').mkdir()
-        script = self.root / 'scripts/pack-extension.py'
-        shutil.copy2(Path(__file__).resolve().parents[1] / 'scripts/pack-extension.py', script)
+        scripts = Path(__file__).resolve().parents[1] / 'scripts'
+        for name in ['pack-extension.py', 'workflow.py']:
+            shutil.copy2(scripts / name, self.root / 'scripts' / name)
         (self.root / 'LICENSE').write_text('fixture license', encoding='utf-8')
+        return self.root / 'scripts/pack-extension.py'
+
+    def test_zip_is_reproducible_when_only_file_timestamps_change(self):
+        script = self.prepare_packaging_script()
         subprocess.run([sys.executable, str(script)], check=True, capture_output=True)
         archive = self.root / 'dist/jd-agent-extension-1.3.2.zip'
         first = archive.read_bytes()
         os.utime(self.root / 'extension/panel.html', (1700000000, 1700000000))
         subprocess.run([sys.executable, str(script)], check=True, capture_output=True)
         self.assertEqual(archive.read_bytes(), first)
+
+    def test_untracked_private_extension_file_blocks_packaging_before_any_output(self):
+        script = self.prepare_packaging_script()
+        for name in ['.env.local', '.key', '.pem', 'RESUME.MD', 'src/fixture.PEM']:
+            with self.subTest(name=name):
+                self.prepare_receipt()
+                private_file = self.root / 'extension' / name
+                private_file.write_text('FICTIONAL_VALUE=placeholder', encoding='utf-8')
+                result = subprocess.run([sys.executable, str(script), '--sync-local'], capture_output=True, text=True, encoding='utf-8')
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('private', result.stderr.lower())
+                self.assertFalse((self.root / 'dist').exists())
+                with (patch.object(workflow, 'ROOT', self.root),
+                      patch.object(sys, 'argv', ['workflow.py', 'prepare']),
+                      patch.object(workflow.subprocess, 'run') as run):
+                    with self.assertRaisesRegex(ValueError, 'Private/generated path'):
+                        workflow.main()
+                run.assert_not_called()
+                self.assertFalse((self.root / workflow.PREPARED).exists())
+                private_file.unlink()
 
     def test_prepare_browser_reads_the_fresh_archive_instead_of_a_demo_override(self):
         dist = self.root / 'dist'

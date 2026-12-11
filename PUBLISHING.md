@@ -34,6 +34,8 @@ npm run verify -- --browser
 
 ZIP 为 `dist/jd-agent-extension-当前版本.zip`，只含扩展文件和许可证。同一批文件具有稳定的压缩元数据，便于校验重复构建。工作机与 CI 的文本换行差异仍可能产生不同字节，应以发布附件自身摘要为准。
 
+`npm run verify` 和 `npm run pack:extension` 在写入 ZIP 或同步 `dist/` 前检查扩展源码目录。发现 `.env`、`.env.*`、`.key`、`.pem`、`extension/resume.md` 或符号链接会停止打包，即使文件尚未被 Git 跟踪。移出本地文件后可重新运行检查。
+
 ## 同步实际安装目录
 
 第一次在浏览器扩展「详细信息」中核对加载位置，再配置该现有目录：

@@ -239,6 +239,64 @@ test('keyword fallback can retrieve native-language aliases for the same technic
   assert.deepEqual(rankings.get(parsed.requirements[0].id), [all[0].id])
 })
 
+test('keyword fallback replaces plan-only results with evidence for an explicit alternative', () => {
+  const plans = ['计划', '打算', '希望'].map(verb => `本人${verb}将 Redis 部署到生产环境。`)
+  const cache = '本人使用 Redis 缓存预约查询。'
+  for (const clause of ['Redis 缓存实操或 Redis 生产部署经验', 'Redis 生产部署经验或 Redis 缓存实操']) {
+    const { requirements: [requirement] } = parseTechnicalRequirements(`任职要求：\n必须有 ${clause}。`)
+    for (const quotes of [[...plans, cache], [...plans], [...plans, cache, '本人未使用 Redis 缓存预约查询。']]) {
+      const facts = provenance(project(quotes.map(quote => `- ${quote}`).join('\n')))
+      const rankings = keywordCandidates([evidenceQuery(requirement)], facts.map(({ id, evidence: text }) => ({ id, text })))
+      const ids = rankings.get(requirement.id)
+      const byId = new Map(facts.map(fact => [fact.id, fact]))
+      const candidates = ids.map(id => byId.get(id))
+      assert.equal(ids.length, 3)
+      assert.equal(new Set(ids).size, 3)
+      if (quotes.includes(cache)) assert.ok(candidates.some(fact => fact.evidence === cache), clause)
+      const result = assess([requirement], [[requirement.id, candidates]], { hardEvidence: facts, retrieval: 'keyword' })
+      const genuine = quotes.includes(cache) && !quotes.at(-1).includes('未使用')
+      assert.equal(result.recommend, genuine, quotes.at(-1))
+      assert.equal(result.required[0].status, genuine ? 'direct' : 'unverified', quotes.at(-1))
+      if (genuine) assert.equal(result.required[0].evidence[0].quote, cache)
+    }
+  }
+})
+
+test('an unfulfilled alternative cannot push confirmed deployment evidence out of the keyword results', () => {
+  const deployment = '本人将 Redis 部署到生产环境。'
+  const facts = provenance(project([
+    '本人计划将 Redis 部署到生产环境。',
+    '本人打算将 Redis 部署到生产环境。',
+    deployment,
+    '本人计划部署 Kafka。',
+  ].map(quote => `- ${quote}`).join('\n')))
+  for (const clause of ['Redis 生产部署经验或 Kafka 生产部署经验', 'Kafka 生产部署经验或 Redis 生产部署经验']) {
+    const { requirements: [requirement] } = parseTechnicalRequirements(`任职要求：\n必须有 ${clause}。`)
+    const ids = keywordCandidates([evidenceQuery(requirement)], facts.map(({ id, evidence: text }) => ({ id, text }))).get(requirement.id)
+    assert.deepEqual(ids, facts.slice(0, 3).map(fact => fact.id))
+    const result = assess([requirement], [[requirement.id, facts.filter(fact => ids.includes(fact.id))]], { hardEvidence: facts, retrieval: 'keyword' })
+    assert.equal(result.recommend, true)
+    assert.equal(result.required[0].evidence[0].quote, deployment)
+  }
+})
+
+test('keyword fallback keeps explicit and implied production conflicts for an OR requirement without a hard marker', () => {
+  const { requirements: [requirement] } = parseTechnicalRequirements('任职要求：\nRedis 生产部署经验或 Kafka 生产部署经验。')
+  assert.equal(requirement.hard, false)
+  for (const denial of ['本人从未将 Redis 部署到生产环境。', '本人计划将 Redis 部署到生产环境，没做。']) {
+    const facts = provenance(project([
+      '本人已将 Redis 部署到生产环境。',
+      '本人更新 Redis 生产环境部署文档。',
+      denial,
+      '本人将 Kafka 部署到预发环境。',
+    ].map(quote => `- ${quote}`).join('\n')))
+    const ids = keywordCandidates([evidenceQuery(requirement)], facts.map(({ id, evidence: text }) => ({ id, text }))).get(requirement.id)
+    const result = assess([requirement], [[requirement.id, facts.filter(fact => ids.includes(fact.id))]], { retrieval: 'keyword' })
+    assert.equal(result.required[0].reason, 'conflicting-evidence', denial)
+    assert.equal(result.recommend, false)
+  }
+})
+
 test('hard technology denials without an engineering verb can be extracted in either language', () => {
   const java = criterion('java')
   for (const quote of ['本人没有 Java 项目经验。', 'I have no Java project experience.', 'I have no Java experience.']) {

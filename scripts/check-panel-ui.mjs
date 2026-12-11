@@ -209,6 +209,22 @@ try {
     assert.ok(await page.evaluate(`${match('.tech-match-items')}.textContent.includes(${JSON.stringify(redisCache)})`))
   }
   checks.push('same-stack OR alternatives count once and keep Redis caching evidence in both orders')
+  if (!withModel) {
+    const plans = ['计划', '打算', '希望'].map(verb => `- 本人${verb}将 Redis 部署到生产环境。`)
+    const project = ['## 项目经历', '### 虚构预约项目', ...plans].join('\n')
+    for (const clause of ['Redis 缓存实操或 Redis 生产部署经验', 'Redis 生产部署经验或 Redis 缓存实操']) {
+      await writeJd(`任职要求：\n必须有 ${clause}。`)
+      await writeResume(project)
+      await expectScore(0)
+      assert.equal(await page.evaluate(`${match('.tech-match-gap')}.textContent`), '1 项硬性要求待核对')
+      assert.doesNotMatch(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递/)
+      await writeResume(`${project}\n- ${redisCache}`)
+      await expectScore(100)
+      assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递$/)
+      assert.ok(await page.evaluate(`${match('.tech-match-items')}.textContent.includes(${JSON.stringify(redisCache)})`))
+    }
+    checks.push('keyword OR candidates retain actual Redis caching alongside deployment plans in either order')
+  }
   if (withModel) {
     const stacks = ['Java', 'JavaScript', 'TypeScript', 'Go', 'Rust', 'Kotlin', 'Swift', 'PHP', 'Ruby', 'SQL',
       'PostgreSQL', 'MySQL', 'Oracle', 'Redis', 'MongoDB', 'SQLite', 'Spring Boot', 'FastAPI', 'Django', 'Flask',

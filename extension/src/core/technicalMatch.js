@@ -42,6 +42,8 @@ const CHINESE_DENIAL = new RegExp(String.raw`${CHINESE_NEGATION.source}(?:在|�
 const ENGLISH_DENIAL = /\b(?:no (?:project|production|hands-on|experience)|not familiar with)\b|\bno\b[^.;,]{0,40}\b(?:(?:project|production|hands-on|practical)\s+)?experience\b/i
 const CHINESE_IMPLICIT_DENIAL = new RegExp(String.raw`^(?:我|本人)?${CHINESE_NEGATION.source}(?:在项目中|在(?:正式)?生产环境(?:中)?)?(?:使用|用|部署|实践|做|上线)(?:过|到生产环境|在生产环境中)?$`)
 const ENGLISH_IMPLICIT_DENIAL = new RegExp(String.raw`^(?:i )?${ENGLISH_NEGATION.source} (?:yet )?(?:used? it|deploy(?:ed)? it|work(?:ed)? with it)(?: (?:(?:to|in|on) (?:the )?(?:production(?: environment)?|live systems?)|(?:in|on) (?:a|the|any) project))?(?: yet)?$`, 'i')
+const hasDenial = clause => CHINESE_DENIAL.test(clause) || ENGLISH_NEGATION.test(clause) || ENGLISH_DENIAL.test(clause)
+const hasImplicitDenial = clause => CHINESE_IMPLICIT_DENIAL.test(clause) || ENGLISH_IMPLICIT_DENIAL.test(clause)
 
 const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 function normalize(text) {
@@ -112,8 +114,8 @@ function judgeExcerpt(fact, { depth, terms, actions, qualifiers }, clause, follo
   const result = (status, reason, excerpt = clause) => ({ status, reason, evidence: evidenceRecord(fact, role, excerpt) })
   if (otherOwner) return result('unverified', 'other-owner')
   if (AMBIGUOUS_ENGLISH_NEGATION.test(clause)) return result('unverified', 'denial-only')
-  const clauseDenied = CHINESE_DENIAL.test(clause) || ENGLISH_NEGATION.test(clause) || ENGLISH_DENIAL.test(clause)
-  const implicitDenial = following && (CHINESE_IMPLICIT_DENIAL.test(following) || ENGLISH_IMPLICIT_DENIAL.test(following))
+  const clauseDenied = hasDenial(clause)
+  const implicitDenial = following && hasImplicitDenial(following)
   const denial = clauseDenied ? clause : implicitDenial ? following : ''
   const broaderDenial = denial.replace(OTHER_ENVIRONMENT, '')
   const limitedToAnotherEnvironment = broaderDenial !== denial && !PRODUCTION.test(broaderDenial)
@@ -123,7 +125,7 @@ function judgeExcerpt(fact, { depth, terms, actions, qualifiers }, clause, follo
     return result('unmet', 'explicit-denial')
   }
   if (clauseDenied) return result('unverified', 'denial-only')
-  if (planned || INTENT.test(clause)) return result('unverified', 'planned-work')
+  if (planned) return result('unverified', 'planned-work')
 
   const projectAction = fact.source === 'project' && !!fact.project && !SKILL.test(clause) && !STUDY.test(clause) && !TRAINING.test(clause) && ACTION.test(clause)
   const personalProject = projectAction && role !== '未明确'
@@ -154,9 +156,14 @@ function evidenceClauses(text) {
     if (!clause) continue
     const completed = COMPLETED_CLAUSE.test(clause) && !DEPLOYMENT_MODIFIER.test(clause)
     planned = PLANNED_ACTION.test(clause) || (planned && !completed)
-    clauses.push({ clause, planned })
+    clauses.push({ clause, planned: planned || INTENT.test(clause) })
   }
   return clauses
+}
+
+export function isPlanOnlyTechnicalExcerpt(text) {
+  const clauses = evidenceClauses(text)
+  return clauses.length > 0 && clauses.every(({ clause, planned }) => planned && !hasDenial(clause) && !hasImplicitDenial(clause))
 }
 
 function judgeEvidence(alternative, facts) {

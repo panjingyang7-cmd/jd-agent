@@ -1,9 +1,13 @@
 """Local development checks, versioning and verified deployment. Never stores credentials."""
 from pathlib import Path
 from datetime import datetime, timezone
+from io import BytesIO
+from tempfile import TemporaryDirectory
+from zipfile import BadZipFile, ZipFile
 import argparse
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -148,6 +152,19 @@ def change_version(root, value, note, dsh=False):
     path.write_text(text.replace('\n\n', f'\n\n## {value}\n\n- {note.strip()}\n\n', 1), encoding='utf-8')
 
 
+def check_browser_package(root, version):
+    archive = (root / 'dist' / f'jd-agent-extension-{version}.zip').read_bytes()
+    build = root / 'build'
+    build.mkdir(exist_ok=True)
+    with TemporaryDirectory(prefix='browser-package-', dir=build) as unpacked:
+        with ZipFile(BytesIO(archive)) as packaged:
+            packaged.extractall(unpacked)
+        env = {**os.environ, 'JD_DEMO_EXTENSION_ROOT': unpacked, 'JD_TEST_MATCH_MODEL': '0'}
+        for name in ['check-page-reading.mjs', 'check-persistence.mjs', 'check-panel-ui.mjs']:
+            subprocess.run(['node', f'scripts/{name}'], cwd=root, env=env, check=True)
+    return hashlib.sha256(archive).hexdigest()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
@@ -196,11 +213,11 @@ def main():
             (ROOT / PREPARED).unlink(missing_ok=True)
             for command in [ ['node', '--test', *[str(path) for path in sorted((ROOT / 'tests').glob('*.test.mjs'))]], [sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_workflow.py'], ['node', 'scripts/check.mjs'], ['git', 'diff', '--check'], [sys.executable, 'scripts/pack-extension.py', '--sync-local'] ]:
                 subprocess.run(command, cwd=ROOT, check=True)
+            receipt = {'version': version, 'files': source_files(ROOT), 'browserMockChecked': args.browser}
             if args.browser:
-                subprocess.run(['node', 'scripts/check-page-reading.mjs'], cwd=ROOT, check=True)
-                subprocess.run(['node', 'scripts/check-persistence.mjs'], cwd=ROOT, check=True)
-                subprocess.run(['node', 'scripts/check-panel-ui.mjs'], cwd=ROOT, check=True)
-            write_json(ROOT / PREPARED, {'version': version, 'files': source_files(ROOT), 'browserMockChecked': args.browser, 'checkedAt': datetime.now(timezone.utc).isoformat()})
+                receipt['browserZipSha256'] = check_browser_package(ROOT, version)
+            receipt['checkedAt'] = datetime.now(timezone.utc).isoformat()
+            write_json(ROOT / PREPARED, receipt)
         print('Validated extension v' + version)
 
 
@@ -209,6 +226,6 @@ if __name__ == '__main__':
     sys.stderr.reconfigure(encoding='utf-8')
     try:
         main()
-    except (ValueError, OSError, KeyError, subprocess.CalledProcessError) as error:
+    except (ValueError, OSError, KeyError, BadZipFile, subprocess.CalledProcessError) as error:
         print('Workflow stopped: ' + str(error), file=sys.stderr)
         sys.exit(1)

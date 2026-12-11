@@ -1,6 +1,7 @@
 """Deployment regressions use disposable directories, never the real installed extension."""
 from pathlib import Path
 import importlib.util
+import hashlib
 import json
 import shutil
 import tempfile
@@ -9,6 +10,7 @@ import subprocess
 import sys
 import unittest
 from unittest.mock import patch
+from zipfile import ZipFile
 
 SPEC = importlib.util.spec_from_file_location('workflow', Path(__file__).resolve().parents[1] / 'scripts/workflow.py')
 workflow = importlib.util.module_from_spec(SPEC)
@@ -137,6 +139,61 @@ class WorkflowTests(unittest.TestCase):
         os.utime(self.root / 'extension/panel.html', (1700000000, 1700000000))
         subprocess.run([sys.executable, str(script)], check=True, capture_output=True)
         self.assertEqual(archive.read_bytes(), first)
+
+    def test_prepare_browser_reads_the_fresh_archive_instead_of_a_demo_override(self):
+        dist = self.root / 'dist'
+        dist.mkdir()
+        archive = dist / 'jd-agent-extension-1.3.2.zip'
+        browser_scripts = []
+        fixture_panel = 'JD 打招呼助手 v1.3.2 · archive fixture'
+
+        def run(command, cwd, check, **options):
+            if command[1] == 'scripts/pack-extension.py':
+                with ZipFile(archive, 'w') as packaged:
+                    packaged.writestr('panel.html', fixture_panel)
+            elif command[0] == 'node' and command[1].startswith('scripts/check-'):
+                browser_scripts.append(command[1])
+                staged = Path(options.get('env', os.environ)['JD_DEMO_EXTENSION_ROOT'])
+                self.assertEqual((staged / 'panel.html').read_text(encoding='utf-8'), fixture_panel)
+                self.assertTrue(staged.is_relative_to(self.root / 'build'))
+                self.assertEqual(options['env']['JD_TEST_MATCH_MODEL'], '0')
+
+        with (patch.object(workflow, 'ROOT', self.root),
+              patch.object(sys, 'argv', ['workflow.py', 'prepare', '--browser']),
+              patch.object(workflow.subprocess, 'run', side_effect=run),
+              patch.dict(os.environ, {'JD_DEMO_EXTENSION_ROOT': str(self.root / 'extension'), 'JD_TEST_MATCH_MODEL': '1'})):
+            workflow.main()
+
+        self.assertEqual(browser_scripts, ['scripts/check-page-reading.mjs', 'scripts/check-persistence.mjs', 'scripts/check-panel-ui.mjs'])
+        receipt = workflow.read_json(self.root / workflow.PREPARED)
+        self.assertTrue(receipt['browserMockChecked'])
+        self.assertEqual(receipt['browserZipSha256'], hashlib.sha256(archive.read_bytes()).hexdigest())
+        self.assertEqual(list((self.root / 'build').glob('browser-package-*')), [])
+
+    def test_failed_packaged_browser_check_clears_receipt_and_temporary_files(self):
+        self.prepare_receipt()
+        dist = self.root / 'dist'
+        dist.mkdir()
+        with ZipFile(dist / 'jd-agent-extension-1.3.2.zip', 'w') as archive:
+            archive.writestr('panel.html', 'packaged fixture')
+        browser_scripts = []
+
+        def run(command, cwd, check, **options):
+            if command[0] == 'node' and command[1].startswith('scripts/check-'):
+                browser_scripts.append(command[1])
+                self.assertTrue((Path(options['env']['JD_DEMO_EXTENSION_ROOT']) / 'panel.html').is_file())
+                if command[1] == 'scripts/check-persistence.mjs':
+                    raise subprocess.CalledProcessError(1, command)
+
+        with (patch.object(workflow, 'ROOT', self.root),
+              patch.object(sys, 'argv', ['workflow.py', 'prepare', '--browser']),
+              patch.object(workflow.subprocess, 'run', side_effect=run)):
+            with self.assertRaises(subprocess.CalledProcessError):
+                workflow.main()
+
+        self.assertEqual(browser_scripts, ['scripts/check-page-reading.mjs', 'scripts/check-persistence.mjs'])
+        self.assertFalse((self.root / workflow.PREPARED).exists())
+        self.assertEqual(list((self.root / 'build').glob('browser-package-*')), [])
 
 
 if __name__ == '__main__':

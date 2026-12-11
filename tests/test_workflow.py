@@ -165,6 +165,42 @@ class WorkflowTests(unittest.TestCase):
                 self.assertFalse((self.root / workflow.PREPARED).exists())
                 private_file.unlink()
 
+    def test_bge_staging_uses_the_standard_source_preflight(self):
+        self.prepare_packaging_script()
+        stage = self.root / 'scripts/stage-bge-extension.mjs'
+        shutil.copy2(Path(__file__).resolve().parents[1] / 'scripts' / stage.name, stage)
+        (stage.parent / 'bge-assets.mjs').write_text('''
+import { writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+export const modelFiles = { 'model.onnx': 'fixture' }
+export const runtimeFiles = {}
+export const checkBgeAssets = model => writeFile(join(model, 'checked'), 'fixture')
+''', encoding='utf-8')
+        model = self.root / 'model'
+        model.mkdir()
+        (model / 'model.onnx').write_text('fictional model asset', encoding='utf-8')
+        modules = self.root / 'modules'
+        (modules / '@huggingface/tokenizers').mkdir(parents=True)
+        (modules / '@huggingface/tokenizers/LICENSE').write_text('fixture license', encoding='utf-8')
+        args = ['node', str(stage), str(model), str(modules)]
+        private_file = self.root / 'extension/.env.local'
+        private_file.write_text('FICTIONAL_VALUE=placeholder', encoding='utf-8')
+
+        blocked = subprocess.run(args, capture_output=True, text=True, encoding='utf-8')
+
+        self.assertNotEqual(blocked.returncode, 0)
+        self.assertIn('Private/generated path', blocked.stderr)
+        self.assertFalse((model / 'checked').exists())
+        self.assertEqual(list((self.root / 'build').glob('bge-extension-*')), [])
+        private_file.unlink()
+        (self.root / 'extension/src/new.js').write_text('// untracked fixture', encoding='utf-8')
+
+        result = subprocess.run(args, check=True, capture_output=True, text=True, encoding='utf-8')
+
+        unpacked = Path(result.stdout.strip())
+        self.assertEqual((unpacked / 'src/new.js').read_text(encoding='utf-8'), '// untracked fixture')
+        self.assertEqual((unpacked / 'technical-model/model.onnx').read_text(encoding='utf-8'), 'fictional model asset')
+
     def test_prepare_browser_reads_the_fresh_archive_instead_of_a_demo_override(self):
         dist = self.root / 'dist'
         dist.mkdir()

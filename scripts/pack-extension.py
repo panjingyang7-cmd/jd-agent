@@ -6,7 +6,9 @@ import argparse
 import shutil
 from workflow import extension_source_paths
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--sync-local', action='store_true', help='Also update the existing unpacked dist/ folder without moving its path')
+mode = parser.add_mutually_exclusive_group()
+mode.add_argument('--sync-local', action='store_true', help='Also update the existing unpacked dist/ folder without moving its path')
+mode.add_argument('--list-source', action='store_true', help='Print the preflighted source paths as JSON without creating any package')
 args = parser.parse_args()
 root = Path(__file__).resolve().parent.parent
 extension = root / "extension"
@@ -14,6 +16,9 @@ try:
     files = extension_source_paths(root)
 except ValueError as error:
     parser.error(str(error))
+if args.list_source:
+    print(json.dumps([file.relative_to(extension).as_posix() for file in files]))
+    raise SystemExit(0)
 version = json.loads((extension / "manifest.json").read_text(encoding="utf-8"))["version"]
 output = root / "dist" / f"jd-agent-extension-{version}.zip"
 output.parent.mkdir(exist_ok=True)

@@ -48,7 +48,7 @@ node scripts/probe-bge-browser.mjs build/bge-model build/bge-deps/node_modules
 
 ## 面板和可选本地模型包
 
-普通扩展 ZIP 内的面板支持本地关键词核对，并显示「BGE-M3 本地模型不可用」。在已有上述模型文件和固定依赖后，可以组装一份带本地模型的解包目录。脚本只读取指定的公开模型和运行时文件，按固定哈希核验，并把产物放在独立的 `build/bge-extension-*` 目录。技术匹配 worker 从自己的扩展目录读取文件，简历和 JD 文本通过 worker 内存传递。标准包的生成设置和网络行为仍独立适用。
+普通扩展 ZIP 内的面板支持本地关键词核对，并显示「BGE-M3 本地模型不可用」。在已有上述模型文件和固定依赖后，可以组装一份带本地模型的解包目录。组装先通过 Python 3.10+ 调用标准 ZIP 的源码预检，再核验指定公开模型和运行时文件的固定哈希。Windows 使用 `PATH` 上的 `python`，Linux 和 macOS 使用 `python3`。`build/bge-extension-*` 只复制通过预检的源码文件和列出的模型依赖。技术匹配 worker 从自己的扩展目录读取文件，简历和 JD 文本通过 worker 内存传递。[打包预检说明](../PUBLISHING.md#一次检查并打包)
 
 ```sh
 bundle=$(node scripts/stage-bge-extension.mjs build/bge-model build/bge-deps/node_modules)

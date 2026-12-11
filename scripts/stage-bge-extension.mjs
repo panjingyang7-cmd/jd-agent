@@ -1,19 +1,28 @@
 /** Assemble an opt-in unpacked extension from verified local assets, without changing dist/ or the source tree. */
-import { copyFile, cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { basename, join, resolve } from 'node:path'
+import { execFile } from 'node:child_process'
+import { copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
 import { checkBgeAssets, modelFiles, runtimeFiles } from './bge-assets.mjs'
 
 const [modelDir, modules] = process.argv.slice(2).map(path => resolve(path))
 if (!modelDir || !modules) throw new Error('Usage: node scripts/stage-bge-extension.mjs MODEL_DIR NODE_MODULES_DIR')
+const root = fileURLToPath(new URL('..', import.meta.url))
+const python = process.platform === 'win32' ? 'python' : 'python3'
+const { stdout } = await promisify(execFile)(python, ['-B', join(root, 'scripts', 'pack-extension.py'), '--list-source'])
+const sourceFiles = JSON.parse(stdout)
 await checkBgeAssets(modelDir, modules)
 
-const root = fileURLToPath(new URL('..', import.meta.url))
 const build = join(root, 'build')
 await mkdir(build, { recursive: true })
 const staged = await mkdtemp(join(build, 'bge-extension-'))
 try {
-  await cp(join(root, 'extension'), staged, { recursive: true })
+  for (const name of sourceFiles) {
+    const destination = join(staged, name)
+    await mkdir(dirname(destination), { recursive: true })
+    await copyFile(join(root, 'extension', name), destination)
+  }
   const target = join(staged, 'technical-model')
   await mkdir(target)
   await Promise.all([

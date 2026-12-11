@@ -1,5 +1,5 @@
 import { loadBgeModel } from './bgeModel.js'
-import { dot, EVIDENCE_LIMIT, fuse, lexicalDot, rank } from './technicalRetrieval.js'
+import { dot, evidenceSelector, fuse, lexicalDot, rank } from './technicalRetrieval.js'
 
 const directory = new URL('../../technical-model/', import.meta.url)
 const yieldToMessages = () => new Promise(resolve => setTimeout(resolve, 0))
@@ -34,13 +34,14 @@ async function run(job) {
       else evidenceComplete = false
       await yieldToMessages()
     }
+    const select = evidenceSelector(excerpts)
     for (const query of queries) {
       if (job.cancelled) return
       const vector = await model.encode(query.text)
       if (vector) {
         const sparse = rank(evidence, candidate => lexicalDot(vector.sparse, candidate.sparse))
         const dense = rank(evidence, candidate => dot(vector.dense, candidate.dense))
-        rankings.set(query.id, fuse(sparse, dense).slice(0, EVIDENCE_LIMIT))
+        rankings.set(query.id, select(fuse(sparse, dense), query.alternatives))
       }
       await yieldToMessages()
     }

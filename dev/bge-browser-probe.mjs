@@ -1,6 +1,6 @@
 /** Measure local browser BGE-M3 retrieval on public fictional fixtures. */
 import { loadBgeModel } from './core/bgeModel.js'
-import { dot, EVIDENCE_LIMIT, evidenceQuery, fuse, keywords, lexicalDot, matchCriterionLines, rank } from './core/technicalRetrieval.js'
+import { dot, EVIDENCE_LIMIT, evidenceQuery, evidenceSelector, fuse, keywordCandidates, lexicalDot, matchCriterionLines, rank } from './core/technicalRetrieval.js'
 import { extractEngineeringFacts } from './core/engineering.js'
 import { assessTechnicalMatch } from './core/technicalMatch.js'
 import { parseTechnicalRequirements } from './core/technicalRequirements.js'
@@ -52,7 +52,7 @@ async function runProbe() {
     const vector = await model.encode(text)
     requireThat(vector, 'Unexpected probe tokenization or missing sparse weights')
     tokenLengths.push(vector.tokens)
-    return { ...vector, keywords: keywords(text) }
+    return vector
   }
 
   async function compare() {
@@ -72,8 +72,11 @@ async function runProbe() {
       requireThat(labelByFactId.size === facts.length && factByLabel.size === facts.length,
         `Every extracted candidate must have a unique label in ${fixture.id}`)
       // Ranking ties use the same order as the actual evidence extractor.
+      const excerpts = facts.map(fact => ({ id: labelByFactId.get(fact.id), text: fact.evidence }))
+      const keywordRankings = keywordCandidates(requirements.map(evidenceQuery), excerpts)
+      const selectEvidence = evidenceSelector(excerpts)
       const evidence = []
-      for (const fact of facts) evidence.push({ id: labelByFactId.get(fact.id), vector: await encode(fact.evidence) })
+      for (const { id, text } of excerpts) evidence.push({ id, vector: await encode(text) })
       requireThat(parsed.scopeComplete && requirements.length === fixture.queries.length, `JD parser changed the assessed scope in ${fixture.id}`)
       const fixtureRows = []
       for (const [index, query] of fixture.queries.entries()) {
@@ -89,13 +92,12 @@ async function runProbe() {
         const vector = await encode(requirement.queryText)
         const sparse = rank(evidence, candidate => lexicalDot(vector.sparse, candidate.sparse))
         const dense = rank(evidence, candidate => dot(vector.dense, candidate.dense))
-        const keywordQuery = keywords(evidenceQuery(requirement).keywordText)
-        const keyword = rank(evidence, candidate => lexicalDot(keywordQuery, candidate.keywords))
+        const keyword = keywordRankings.get(requirement.id)
         const hybrids = Object.fromEntries(Object.entries(BLEND_VOTES).map(([method, [sparseVotes, denseVotes]]) => [
           method, fuse(...Array(sparseVotes).fill(sparse), ...Array(denseVotes).fill(dense)),
         ]))
-        const methods = Object.fromEntries(Object.entries({ keyword, sparse, dense, ...hybrids }).map(([method, ranking]) => {
-          const top = ranking.slice(0, EVIDENCE_LIMIT)
+        const methods = Object.fromEntries(Object.entries({ keyword, sparse, dense, ...hybrids, 'hybrid-rrf': hybrids.hybrid }).map(([method, ranking]) => {
+          const top = method === 'hybrid' ? selectEvidence(ranking, requirement.alternatives) : ranking.slice(0, EVIDENCE_LIMIT)
           return [method, { top, hits: query.gold.filter(id => top.includes(id)).length, hardDistractorHits: query.hard ? query.confusable.filter(id => top.includes(id)).length : 0 }]
         }))
         fixtureRows.push({ fixture: fixture.id, query: index + 1, goldCount: query.gold.length, methods })
@@ -113,7 +115,7 @@ async function runProbe() {
         `Evidence classifier misses a complete-pool annotation in ${fixture.id}`)
       const queryById = new Map(requirements.map((item, index) => [item.id, index + 1]))
       for (const method of Object.keys(fixtureRows[0].methods)) {
-        const retrieval = Object.hasOwn(BLEND_VOTES, method) ? 'hybrid' : method
+        const retrieval = method === 'hybrid-rrf' || Object.hasOwn(BLEND_VOTES, method) ? 'hybrid' : method
         const result = assess(retrieval, row => row.methods[method].top.map(id => factByLabel.get(id)))
         const checks = [...result.required, ...result.preferred].map(item => ({
           query: queryById.get(item.id), hard: item.hard, status: item.status, reason: item.reason,

@@ -88,5 +88,35 @@
       {"source": "熟悉 Kotlin。", "section": "requirements", "hard": false, "gold": ["kotlin"], "confusable": [], "alternatives": [{"terms": ["Kotlin"], "depth": "knowledge"}], "expected": "direct"},
       {"source": "熟悉 Kafka。", "section": "requirements", "hard": false, "gold": ["kafka"], "confusable": [], "alternatives": [{"terms": ["Kafka"], "depth": "knowledge"}], "expected": "direct"}
     ]
+  },
+  {
+    "id": "redis-or-cache-first",
+    "expectedOutcome": {"highMatch": true, "recommend": true},
+    "jd": "任职要求：\n必须有 Redis 缓存实操或 Redis 生产部署经验。",
+    "resume": "## 项目经历\n### 虚构预约项目\n- 本人计划将 Redis 部署到生产环境。\n- 本人打算将 Redis 部署到生产环境。\n- 本人希望将 Redis 部署到生产环境。\n- 本人使用 Redis 缓存预约查询。",
+    "evidence": {"plan": "计划将 Redis", "intend": "打算将 Redis", "hope": "希望将 Redis", "cache": "使用 Redis 缓存预约查询"},
+    "queries": [
+      {"source": "必须有 Redis 缓存实操或 Redis 生产部署经验。", "section": "requirements", "hard": true, "gold": ["cache"], "confusable": ["plan", "intend", "hope"], "alternatives": [{"terms": ["Redis"], "depth": "project", "actions": ["缓存"]}, {"terms": ["Redis"], "depth": "production", "actions": ["部署"]}], "expected": "direct"}
+    ]
+  },
+  {
+    "id": "redis-or-production-first",
+    "expectedOutcome": {"highMatch": true, "recommend": true},
+    "jd": "任职要求：\n必须有 Redis 生产部署经验或 Redis 缓存实操。",
+    "resume": "## 项目经历\n### 虚构预约项目\n- 本人计划将 Redis 部署到生产环境。\n- 本人打算将 Redis 部署到生产环境。\n- 本人希望将 Redis 部署到生产环境。\n- 本人使用 Redis 缓存预约查询。",
+    "evidence": {"plan": "计划将 Redis", "intend": "打算将 Redis", "hope": "希望将 Redis", "cache": "使用 Redis 缓存预约查询"},
+    "queries": [
+      {"source": "必须有 Redis 生产部署经验或 Redis 缓存实操。", "section": "requirements", "hard": true, "gold": ["cache"], "confusable": ["plan", "intend", "hope"], "alternatives": [{"terms": ["Redis"], "depth": "production", "actions": ["部署"]}, {"terms": ["Redis"], "depth": "project", "actions": ["缓存"]}], "expected": "direct"}
+    ]
+  },
+  {
+    "id": "redis-or-plans-only",
+    "expectedOutcome": {"highMatch": false, "recommend": false},
+    "jd": "任职要求：\n必须有 Redis 生产部署经验或 Redis 缓存实操。",
+    "resume": "## 项目经历\n### 虚构预约项目\n- 本人计划将 Redis 部署到生产环境。\n- 本人打算将 Redis 部署到生产环境。\n- 本人希望将 Redis 部署到生产环境。",
+    "evidence": {"plan": "计划将 Redis", "intend": "打算将 Redis", "hope": "希望将 Redis"},
+    "queries": [
+      {"source": "必须有 Redis 生产部署经验或 Redis 缓存实操。", "section": "requirements", "hard": true, "gold": [], "confusable": ["plan", "intend", "hope"], "alternatives": [{"terms": ["Redis"], "depth": "production", "actions": ["部署"]}, {"terms": ["Redis"], "depth": "project", "actions": ["缓存"]}], "expected": "unverified"}
+    ]
   }
 ]

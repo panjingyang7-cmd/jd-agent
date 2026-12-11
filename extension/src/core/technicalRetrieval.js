@@ -45,7 +45,7 @@ export function evidenceQuery(requirement) {
 
 function recoverAlternatives(ranked, top, excerptsById, alternatives) {
   const replaceable = top.filter(id => excerptsById.get(id).planOnly)
-  if (!replaceable.length || ranked.length <= top.length) return top
+  if (!replaceable.length) return top
   const eligible = ranked.filter(id => !excerptsById.get(id).planOnly)
   const best = new Set(alternatives.map(({ terms, actions, qualifiers = [] }) => {
     const groups = [terms, ...(actions ? [actions] : []), ...qualifiers]
@@ -62,15 +62,22 @@ function recoverAlternatives(ranked, top, excerptsById, alternatives) {
   return ranked.filter(id => selected.has(id))
 }
 
+export function evidenceSelector(excerpts) {
+  let excerptsById
+  return (ranked, alternatives = []) => {
+    const top = ranked.slice(0, EVIDENCE_LIMIT)
+    if (alternatives.length < 2 || ranked.length <= top.length) return top
+    excerptsById ??= new Map(excerpts.map(({ id, text }) => [id, { text: text.normalize('NFKC'), planOnly: isPlanOnlyTechnicalExcerpt(text) }]))
+    return recoverAlternatives(ranked, top, excerptsById, alternatives)
+  }
+}
+
 export function keywordCandidates(queries, excerpts) {
   const evidence = excerpts.map(({ id, text }) => ({ id, vector: keywords(text) }))
-  const excerptsById = queries.some(query => query.alternatives?.length > 1)
-    ? new Map(excerpts.map(({ id, text }) => [id, { text: text.normalize('NFKC'), planOnly: isPlanOnlyTechnicalExcerpt(text) }]))
-    : undefined
-  return new Map(queries.map(({ id, keywordText, alternatives = [] }) => {
+  const select = evidenceSelector(excerpts)
+  return new Map(queries.map(({ id, keywordText, alternatives }) => {
     const query = keywords(keywordText)
     const ranked = rank(evidence, vector => lexicalDot(query, vector))
-    const top = ranked.slice(0, EVIDENCE_LIMIT)
-    return [id, alternatives.length > 1 ? recoverAlternatives(ranked, top, excerptsById, alternatives) : top]
+    return [id, select(ranked, alternatives)]
   }))
 }

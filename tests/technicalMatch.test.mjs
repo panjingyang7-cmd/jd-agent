@@ -3,7 +3,7 @@ import test from 'node:test'
 import { extractEngineeringFacts } from '../extension/src/core/engineering.js'
 import { assessTechnicalMatch } from '../extension/src/core/technicalMatch.js'
 import { parseTechnicalRequirements } from '../extension/src/core/technicalRequirements.js'
-import { evidenceQuery, keywordCandidates, matchCriterionLines } from '../extension/src/core/technicalRetrieval.js'
+import { evidenceQuery, evidenceSelector, keywordCandidates, matchCriterionLines } from '../extension/src/core/technicalRetrieval.js'
 
 const provenance = resume => extractEngineeringFacts(resume, { includeProvenance: true })
 const role = '项目角色：\n参与'
@@ -278,6 +278,21 @@ test('an unfulfilled alternative cannot push confirmed deployment evidence out o
     assert.equal(result.recommend, true)
     assert.equal(result.required[0].evidence[0].quote, deployment)
   }
+})
+
+test('an excerpt absent from the model ranking cannot fill a recovered OR slot', () => {
+  const { requirements: [requirement] } = parseTechnicalRequirements('任职要求：\n必须有 Redis 部署经验或 Redis 缓存实操。')
+  const excerpts = [
+    { id: 'plan', text: '本人计划将 Redis 部署到生产环境。' },
+    { id: 'intend', text: '本人打算将 Redis 部署到生产环境。' },
+    { id: 'hope', text: '本人希望将 Redis 部署到生产环境。' },
+    { id: 'nearby', text: '本人使用 JavaScript 缓存预约查询。' },
+    { id: 'cache', text: '本人使用 Redis 缓存预约查询。' },
+  ]
+  const select = evidenceSelector(excerpts)
+  const ranked = ['plan', 'intend', 'hope', 'nearby']
+  assert.deepEqual(select(ranked, requirement.alternatives), ranked.slice(0, 3))
+  assert.deepEqual(select([...ranked, 'cache'], requirement.alternatives), ['plan', 'intend', 'cache'])
 })
 
 test('keyword fallback keeps explicit and implied production conflicts for an OR requirement without a hard marker', () => {

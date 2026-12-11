@@ -199,6 +199,18 @@ try {
   }
   checks.push('single and multipart PostgreSQL deployment plans show original quotes and a hard gap at 90, without recommendation')
 
+  const guide = '本人核对了在生产环境部署 PostgreSQL 的操作手册。'
+  await writeResume(appointment + guide)
+  await page.waitFor(`${match('.tech-match-items')}.textContent.includes(${JSON.stringify(guide)})`, 35000)
+  await expectScore(95)
+  assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /技术匹配度较高$/)
+  assert.match(await page.evaluate(`${match('.tech-match-coverage')}.textContent`), /部分支持 1 项/)
+  assert.equal(await page.evaluate(`${match('.tech-match-gap')}.textContent`), '1 项硬性要求待核对')
+  await writeResume(appointment + '本人在生产环境部署 PostgreSQL 并核对了在生产环境部署 PostgreSQL 的操作手册。')
+  await expectScore(100)
+  assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递$/)
+  checks.push('a deployment guide leaves a hard gap at 95 and actual deployment with guide review still supports recommendation')
+
   const redisCache = '本人使用 Redis 缓存预约查询。'
   await writeResume(['## 项目经历', '### 虚构预约项目', '- ' + redisCache].join('\n'))
   for (const clause of ['必须有 Redis 缓存实操或 Redis 生产部署经验。', '必须有 Redis 生产部署经验或 Redis 缓存实操。']) {

@@ -70,6 +70,48 @@ test('skill claims and project evidence cannot meet a production requirement wit
   assert.equal(judge(database, project('- 在生产环境部署 PostgreSQL。', '项目角色：负责需求协调与交付验收')).status, 'unverified')
 })
 
+test('deployment documentation does not establish a hard production deployment requirement', () => {
+  const { requirements: [redis] } = parseTechnicalRequirements('任职要求：\n必须有 Redis 生产部署经验。')
+  for (const quote of [
+    '本人核对了在生产环境部署 Redis 的操作手册。',
+    '本人核对了在生产环境部署 Redis 操作手册。',
+    '本人编写了将 Redis 部署到生产环境的故障排查指南。',
+    '本人在生产环境部署 Redis 的文档中补充了回滚步骤。',
+    '本人在生产环境部署 Kafka 并核对在生产环境部署 Redis 的操作手册。',
+  ]) {
+    const facts = provenance(project(`- ${quote}`))
+    const result = assess([redis], [[redis.id, facts]], { hardEvidence: facts })
+    assert.equal(result.recommend, false, quote)
+    assert.equal(result.hardGaps[0].status, 'partial', quote)
+    assert.equal(result.hardGaps[0].evidence[0].quote, quote)
+  }
+  for (const quote of [
+    '本人按操作手册在生产环境部署 Redis。',
+    '本人在生产环境部署 Redis 后更新操作手册。',
+    '本人核对 Redis 部署手册之后本人在生产环境部署 Redis。',
+    '本人在生产环境部署 Redis 并核对了在生产环境部署 Redis 的操作手册。',
+    '本人在生产环境部署 Redis，随后核对了在生产环境部署 Redis 的操作手册。',
+    '本人在生产环境部署并更新 Redis。',
+    '本人在生产环境部署 Redis 说明了容量变化。',
+  ]) assert.equal(judge(redis, project(`- ${quote}`)).status, 'direct', quote)
+
+  const kafka = criterion('kafka', ['Kafka'], 'production')
+  for (const continuation of [
+    '后核对了在生产环境部署 Redis 的操作手册。',
+    '并且已经撰写了在生产环境部署 Redis 的操作手册。',
+    '以及编制 Redis 部署手册。',
+    '并完成了在生产环境部署 Redis 的操作手册。',
+    '并提交了 Redis 部署手册。',
+  ]) {
+    const resume = project(`- 本人在生产环境部署 Kafka ${continuation}`)
+    assert.equal(judge(kafka, resume).status, 'direct', continuation)
+    assert.equal(judge(redis, resume).status, 'partial', continuation)
+  }
+  const guided = project('- 本人根据在生产环境部署 Redis 的手册将 Kafka 部署到生产环境。')
+  assert.equal(judge(kafka, guided).status, 'direct')
+  assert.equal(judge(redis, guided).status, 'partial')
+})
+
 test('planned Redis deployment does not count as production experience', () => {
   const { requirements: [redis] } = parseTechnicalRequirements('任职要求：\n必须有 Redis 生产部署经验。')
   for (const quote of [

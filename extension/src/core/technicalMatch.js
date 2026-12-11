@@ -27,6 +27,12 @@ const DEPLOYMENT = /部署|上线|\b(?:deploy(?:ed|ing|ment)?|launch(?:ed|ing)?|
 const PRODUCTION = /生产(?:环境|部署)|线上(?:环境|服务)|上线|\b(?:production|live systems?)\b/i
 const PRODUCTION_ACTION = /(?:部署|上线|发布)(?:到|至|在|于)\s*(?:正式)?(?:生产环境|线上(?:环境|服务))|在(?:正式)?(?:生产环境|线上(?:环境|服务))(?:中)?\s*(?:已|实际)?(?:部署|上线|运行|运维|维护|排障)|(?:已|成功)(?:正式)?上线(?=了|并|后|$)|^(?:i\s+(?:(?:have|successfully|personally)\s+)*)?(?:deployed|released|launched|operated|ran|maintained)\b[^.;,]{0,90}\b(?:to|in|on)\s+(?:the\s+)?(?:production|live systems?)\b/i
 const ACTION_SEQUENCE = /随后|然后|接着|之[前后]|以[前后]|[前后再](?=\s*(?:本人|我(?![们司方校组]))?\s*(?:(?:才|再|就|成功|最终|实际|正式)\s*)*(?:将|把|在|由|使用|利用|通过|用|部署|上线|发布|开发|实现|配置|维护|验证|为|进行|执行|\p{Script=Han}{1,4}(?:某|工|老师)(?=在|将|把|部署)))|\b(?:before|after|while|(?:and\s+)?then)\b/iu
+const DOCUMENT_MODIFIER = /操作|部署|上线|发布|运维|实施|故障排查|回滚|流程/
+const DOCUMENT = String.raw`(?:SOP\b|(?:${DOCUMENT_MODIFIER.source})?(?:手册|指南|文档)|(?:${DOCUMENT_MODIFIER.source})说明)`
+const DOCUMENTATION = new RegExp(String.raw`(?:部署|上线|发布)[^并且和及]{0,64}?(?:的|(?<=[a-z0-9]|生产环境|线上环境))\s*${DOCUMENT}`, 'i')
+const DOCUMENT_REFERENCE = new RegExp(String.raw`(?:根据|按照|参照|依据)[^并且和及]{0,32}?${DOCUMENTATION.source}(?=\s*(?:将|把|在|部署|上线|发布))`, 'i')
+const DOCUMENT_ACTION = /核对|编写|撰写|编制|更新|审阅|整理|复核|阅读|校对|查阅|完善|修改|补充|完成|提交/
+const PRODUCTION_SEQUENCE = new RegExp(String.raw`${ACTION_SEQUENCE.source}|(?:以及|并且?|且|和|后|再)(?=\s*(?:${CHINESE_PERSONAL_SUBJECT.source})?\s*(?:(?:已(?:经)?|再|又)\s*){0,2}(?:${DOCUMENT_ACTION.source})[^并且和及]{0,80}${DOCUMENT})`, ACTION_SEQUENCE.flags)
 const IMPLIED_ACTOR_ACTION = /^(?:(?:才|再|就|成功|最终|实际|正式|已)\s*)*(?:将|把|在|使用|利用|通过|用|部署|上线|发布|\b(?:deployed|released|launched|operated|ran|maintained)\b)/i
 const SCOPE_CORRECTION = /^(?:实际|事实上|仅在|只在|\b(?:actually|in fact|only)\b)/i
 const SCOPE_LIMITER = /实际|仅在|只在|\b(?:only|actually|in fact)\b/i
@@ -89,7 +95,7 @@ function limitsProductionScope(step, terms) {
 }
 
 function productionExcerpt(quote, clause, terms, actions, qualifiers) {
-  const steps = clause.split(ACTION_SEQUENCE).map(part => part.trim())
+  const steps = clause.split(PRODUCTION_SEQUENCE).map(part => part.trim())
   // Preserve explicit corrections outside this action, including punctuation-separated notes.
   if (SANDBOX.test(normalize(quote).replace(clause, '')) ||
       steps.some(step => limitsProductionScope(step, terms))) return undefined
@@ -98,8 +104,10 @@ function productionExcerpt(quote, clause, terms, actions, qualifiers) {
     // Later actions may name another person. Carry the role only across an explicit
     // first-person phrase or a continuation that starts with the action itself.
     const ownAction = index === 0 || SELF.test(step) || ROLE.test(step) || IMPLIED_ACTOR_ACTION.test(step)
-    return ownAction && !SANDBOX.test(step) && PRODUCTION_ACTION.test(step) &&
-      terms.some(term => term.test(step)) && matchesActionScope(step, actions, qualifiers)
+    // A guide can give context for a distinct action without supplying its technology or scope.
+    const action = step.replace(DOCUMENT_REFERENCE, '')
+    return ownAction && !SANDBOX.test(step) && !DOCUMENTATION.test(action) && PRODUCTION_ACTION.test(action) &&
+      terms.some(term => term.test(action)) && matchesActionScope(action, actions, qualifiers)
   })
 }
 

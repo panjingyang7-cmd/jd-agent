@@ -10,15 +10,25 @@ const OTHER_OWNER = /(?:由|交给)(?:同事|他人|其他成员|\p{Script=Han}{
 const OWNER_FOLLOWUP = /^(?:实际|具体|部署工作|实施工作|上线工作|该部署)\s*(?:均|都)?(?:由|交给)/
 const STUDY = /仅了解|只了解|了解基础|学习过|尚在学习|只会基础|\b(?:only (?:familiar|studied)|studied the basics|learning|aware of)\b/i
 const SKILL = /^(?:(?:我(?!们)|本人)\s*)?(?:熟悉|了解|掌握|学习|技能|技术栈)|\b(?:familiar with|knowledge of|experience with|skills?)\b/i
-const PLANNED_ACTION = /(?:准备(?:好)?|预计|计划|打算|希望|(?<!模)拟)\s*(?:(?:于|仅?在)?(?:明[天日]|后天|下(?:个)?(?:周|月|季度)|近期|稍后|未来)\s*)?(?:先\s*)?(?:正式\s*)?(?:将|把|在|于|使用|用(?!法|户|途)|部署|开发|实现|上线|发布)/
+const FUTURE_TIME = /明[天日]|后天|下(?:个)?(?:周|月|季度)|近期|稍后|未来/
+const CHECKPOINT = /回归测试|联调|测试|压测|预演|演练|验收|验证|审批|检查/
+const CHECKPOINT_OUTCOME = String.raw`(?:${CHECKPOINT.source})(?:通过|完成|结束)`
+const PENDING_CHECKPOINT = String.raw`(?:等(?:待)?|待)\s*${CHECKPOINT_OUTCOME}`
+const PLANNED_CHECKPOINT = String.raw`(?:(?:完成|通过)\s*(?:下一轮|一轮)?\s*(?:${CHECKPOINT.source})|${PENDING_CHECKPOINT}|${CHECKPOINT_OUTCOME})`
+const INTENT_PREFIX = String.raw`(?:准备(?:好)?|预计|计划|打算|希望|(?<!模)拟)\s*(?:(?:于|仅?在)?(?:${FUTURE_TIME.source})\s*)?(?:先\s*)?(?:正式\s*)?`
+const PLANNED_ACTION = new RegExp(`${INTENT_PREFIX}(?:将|把|在|于|使用|用(?!法|户|途)|部署|开发|实现|上线|发布)`)
 const INTENT = new RegExp(String.raw`${PLANNED_ACTION.source}|计划|打算|希望|筹备|可用于|设计方案|部署方案|待上线|\b(?:planned to|planning to|intend to|would use|interested in|proposal|to be deployed)\b`, 'i')
 const CLAUSE_BOUNDARY = /[。！？；;，,]|\.(?=\s|$)|但是|但|并(?:且)?(?=将|使用|采用|通过|负责|用|在|部署|实现|接入|开发)|\b(?:but|however|whereas|and(?=\s+(?:i\b|used|deployed|maintained|implemented)))\b/i
 const CHINESE_CONTINUATION = /随后|然后|接着|之后|以后|后|并且?|再/
 const CHINESE_PERSONAL_SUBJECT = /本人|我(?![们司方校组])/
+const SCHEDULED_TIME = `(?:${FUTURE_TIME.source}|明年)`
+const PLAN_START = String.raw`(?:(?:将|会)\s*(?:(?:于|在)\s*)?${SCHEDULED_TIME}|${SCHEDULED_TIME}\s*(?:将|会)|${PENDING_CHECKPOINT}|${INTENT_PREFIX}${PLANNED_CHECKPOINT})`
+// Future dates and checkpoints can describe the deployed object instead of the deployment.
+const PLANNED_CLAUSE = new RegExp(String.raw`^(?:(?:${CHINESE_CONTINUATION.source})\s*)?(?:(?:${CHINESE_PERSONAL_SUBJECT.source})\s*)?${PLAN_START}`)
 const COMPLETED_PERSONAL_ACTION = String.raw`(?:(?:实际(?:上)?|事实上)\s*)?(?:${CHINESE_PERSONAL_SUBJECT.source})\s*已(?:经)?\s*(?:将|把|在|部署|上线|发布)`
-const PLAN_BOUNDARY = String.raw`(?:${CHINESE_CONTINUATION.source})(?=\s*(?:(?:${CHINESE_PERSONAL_SUBJECT.source})?\s*(?:${PLANNED_ACTION.source})|${COMPLETED_PERSONAL_ACTION}))`
+const PLAN_BOUNDARY = String.raw`(?:${CHINESE_CONTINUATION.source})(?=\s*(?:(?:(?:${CHINESE_PERSONAL_SUBJECT.source})\s*)?(?:${PLANNED_ACTION.source}|${PLAN_START})|${COMPLETED_PERSONAL_ACTION}))|(?:之前|前)(?=\s*${COMPLETED_PERSONAL_ACTION})`
 const EVIDENCE_BOUNDARY = new RegExp(`(${CLAUSE_BOUNDARY.source}|${PLAN_BOUNDARY})`, 'i')
-const PLAN_CONTINUATION = new RegExp(`^(?:[，,]|${CHINESE_CONTINUATION.source})$`)
+const PLAN_CONTINUATION = new RegExp(`^(?:[，,]|${CHINESE_CONTINUATION.source}|之前|前)$`)
 const COMPLETED_CLAUSE = new RegExp(String.raw`^(?:(?:${CHINESE_CONTINUATION.source})\s*)?${COMPLETED_PERSONAL_ACTION}`)
 // A deployment can modify a noun. Keep an inherited plan unless the new action is clear.
 const DEPLOYMENT_MODIFIER = /(?:部署|上线|发布)(?!了)[^并且和及]{0,64}的/
@@ -163,7 +173,7 @@ function evidenceClauses(text) {
     planned = planned && PLAN_CONTINUATION.test(parts[index - 1])
     if (!clause) continue
     const completed = COMPLETED_CLAUSE.test(clause) && !DEPLOYMENT_MODIFIER.test(clause)
-    planned = PLANNED_ACTION.test(clause) || (planned && !completed)
+    planned = PLANNED_ACTION.test(clause) || PLANNED_CLAUSE.test(clause) || (planned && !completed)
     clauses.push({ clause, planned: planned || INTENT.test(clause) })
   }
   return clauses

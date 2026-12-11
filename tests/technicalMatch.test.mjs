@@ -160,6 +160,45 @@ test('planned Redis deployment does not count as production experience', () => {
   assert.equal(judge(redis, project('- 本人准备将 Redis 部署到生产环境。\n- 本人已在生产环境部署 Redis。')).status, 'direct')
 })
 
+test('prerequisites and future dates keep scheduled production work pending', () => {
+  const { requirements: [redis] } = parseTechnicalRequirements('任职要求：\n必须有 Redis 生产部署经验。')
+  for (const quote of [
+    '本人预计完成测试后将 Redis 部署到生产环境。',
+    '本人准备完成预演后将 Redis 部署到生产环境。',
+    '本人预计完成回归测试后，随后将 Redis 部署到生产环境。',
+    '本人拟等压测通过再把 Redis 部署到生产环境。',
+    '本人将于下周把 Redis 部署到生产环境。',
+    '本人明天将 Redis 部署到生产环境。',
+    '本人下周会把 Redis 部署到生产环境。',
+    '本人会下周把 Redis 部署到生产环境。',
+    '本人将于明年把 Redis 部署到生产环境。',
+    '本人预计测试通过后将 Redis 部署到生产环境。',
+    '本人待测试通过，随后将 Redis 部署到生产环境。',
+    '本人预计完成测试前将 Redis 部署到生产环境。',
+    '本人预计完成测试前本人已在生产环境部署 Redis 的节点上检查了连接。',
+  ]) {
+    const facts = provenance(project(`- ${quote}`))
+    const result = assess([redis], [[redis.id, facts]], { hardEvidence: facts })
+    assert.equal(result.score, 0, quote)
+    assert.equal(result.recommend, false, quote)
+    assert.equal(result.hardGaps[0].status, 'unverified', quote)
+    assert.equal(result.hardGaps[0].reason, 'planned-work', quote)
+    assert.equal(result.hardGaps[0].evidence[0].quote, quote)
+  }
+  for (const quote of [
+    '本人完成回归测试后将 Redis 部署到生产环境。',
+    '部署准备完成后，本人已将 Redis 部署到生产环境。',
+    '本人预计完成测试后，实际我已将 Redis 部署到生产环境。',
+    '本人预计完成测试前本人已将 Redis 部署到生产环境。',
+    '本人已将 Redis 部署到生产环境后预计完成下一轮验证。',
+    '本人已将在下周切换的 Redis 节点部署到生产环境。',
+    '本人已将于下周下线的 Redis 实例部署到生产环境。',
+    '本人已将会在下周迁移的 Redis 节点部署到生产环境。',
+    '本人已将预计测试通过后切换的 Redis 节点部署到生产环境。',
+    '本人已将预计完成测试后切换的 Redis 节点部署到生产环境。',
+  ]) assert.equal(judge(redis, project(`- ${quote}`)).status, 'direct', quote)
+})
+
 test('negated, conflicting or other-owned work cannot satisfy an exact project criterion', () => {
   const java = criterion('java')
   assert.equal(judge(java, '## 技能\n- 熟悉 Java，未在项目中使用。').status, 'unmet')

@@ -189,6 +189,8 @@ try {
   for (const deploymentPlan of [
     '本人准备将 PostgreSQL 部署到生产环境。',
     '本人准备先使用 Redis 实现预约接口，随后将 PostgreSQL 部署到生产环境。',
+    '本人预计完成回归测试后，随后将 PostgreSQL 部署到生产环境。',
+    '本人将于下周把 PostgreSQL 部署到生产环境。',
   ]) {
     await writeResume(appointment + deploymentPlan)
     await page.waitFor(`${match('.tech-match-items')}.textContent.includes(${JSON.stringify(deploymentPlan)})`, 35000)
@@ -197,7 +199,7 @@ try {
     assert.match(await page.evaluate(`${match('.tech-match-coverage')}.textContent`), /无法核对 1 项/)
     assert.equal(await page.evaluate(`${match('.tech-match-gap')}.textContent`), '1 项硬性要求待核对')
   }
-  checks.push('single and multipart PostgreSQL deployment plans show original quotes and a hard gap at 90, without recommendation')
+  checks.push('single, multipart, and scheduled PostgreSQL plans show original quotes and a hard gap at 90, without recommendation')
 
   const guide = '本人核对了在生产环境部署 PostgreSQL 的操作手册。'
   await writeResume(appointment + guide)

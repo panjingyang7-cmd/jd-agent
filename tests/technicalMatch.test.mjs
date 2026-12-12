@@ -202,7 +202,14 @@ test('prerequisites and future dates keep scheduled production work pending', ()
 test('forward-looking production wording without a date leaves a hard gap', () => {
   const { requirements: [redis] } = parseTechnicalRequirements('任职要求：\n必须有 Redis 生产部署经验。')
   for (const quote of [
+    '本人将正式在生产环境部署 Redis。',
+    '本人将正式在生产环境把 Redis 部署到生产环境。',
+    '本人将正式在线上环境上线的窗口把 Redis 部署到生产环境。',
+    '本人使用 PostgreSQL 开发预约接口后将正式在线上环境部署 Redis。',
+    '本人将会正式在生产环境部署 Redis。',
+    '本人将正式在生产环境部署完成的 Redis 集群并验证切换结果。',
     '本人将在生产环境部署 Redis。',
+    '本人将在生产环境部署完成的 Redis 集群并验证切换结果。',
     '本人将会把 Redis 部署到生产环境。',
     '本人使用 PostgreSQL 开发预约接口后将在生产环境部署 Redis。',
     '本人使用 PostgreSQL 开发预约接口并将会在生产环境部署 Redis。',
@@ -215,6 +222,14 @@ test('forward-looking production wording without a date leaves a hard gap', () =
     assert.equal(result.hardGaps[0].evidence[0].quote, quote)
   }
   for (const quote of [
+    '本人正式在生产环境部署 Redis。',
+    '本人已将 Redis 正式部署到生产环境。',
+    '本人将正式在生产环境部署过两次的 Redis 集群重新部署到生产环境。',
+    '本人将正式在生产环境部署完成的 Redis 集群重新部署到生产环境。',
+    '本人将正式在生产环境部署完毕的 Redis 集群重新部署到生产环境。',
+    '本人将正式在生产环境部署了两次的 Redis 集群重新部署到生产环境。',
+    '本人将正式在线上环境上线的 Redis 服务部署到生产环境。',
+    '本人正式在生产环境部署 Redis 后将正式在生产环境部署 PostgreSQL。',
     '本人将 Redis 部署到生产环境。',
     '本人将会话缓存用的 Redis 部署到生产环境。',
     '本人将在预发验证过的 Redis 部署到生产环境。',

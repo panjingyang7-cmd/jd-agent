@@ -30,6 +30,11 @@ const NONTECHNICAL = /^(?:学历\s*[:：]|本科|硕士|博士|大专|学士|沟
 const REQUIREMENT = /^(?:熟练|熟悉|精通|掌握|了解|具有|具备|要求|必须|\b(?:proficient|familiar|experience|must|required)\b)/i
 const CONTINUATION = /^(?:且|并且|以及|同时|\band\b)\s*/i
 const EXPLICIT_REQUIREMENT = /(?:^|[。！？；，;,])\s*(?:(?:必须|硬性(?:技术)?要求|必备(?:技术)?条件)\s*(?:[:：]|有|具备|掌握|熟悉)|must\s+have\b|required (?:technical )?skills\s*:)/i
+const APPLICANT_HARD_PREFIX = /^(?:(?:(?:候选人|应聘者|申请人)\s*)?(?:必须|务必)\s*(?:有|具备|掌握|熟悉|精通|熟练)|(?:(?:candidates?|applicants?)\s+)?must\s+(?:have|know|be\s+(?:proficient|familiar))\b)/i
+const HARD_SUFFIX = /(?:不可缺|缺一不可|是(?:硬性|必备)要求|为(?:硬性|必备)条件|\b(?:is|are)\s+(?:required|mandatory|a\s+must)(?:\s+for\s+(?:this\s+(?:role|position)|applicants?|candidates?))?)\s*$/i
+const EXPERIENCE_PREFIX = /^(?:具备|拥有|有|熟练使用|熟练掌握|熟悉|掌握|精通)\s*/
+const TECHNICAL_SCOPING = /编程|框架|技术(?:能力|技能|经验)|\b(?:programming|frameworks?|technical skills?)\b/i
+const UNLISTED_STACK_EXPERIENCE = /^[a-z][\w.+#/-]*\s*(?:(?:项目|实操|生产|部署|编程)经验|\b(?:programming|production deployment)\s+experience\b)/i
 const ENGLISH_CUES = /^(?:a|an|the|of|with|at|to|in|for|as|have|has|having|need|must|required|mandatory|essential|compulsory|necessary|non-negotiable|preferred|bonus|optional|nice|plus|either|any|least|one|familiar|familiarity|proficiency|proficient|knowledge|understanding|experience|professional|practical|hands-on|hands|on|using|use|and|or|working|worked|work|development|develop|developing|project|projects|production|deployment|deploy|deployed|systems|system|operating|operations|operational|skills|skill|maintenance|maintain|build|built|implement|implemented|operation|level|strong|also)$/i
 const CHINESE_CUES = /必须|务必|硬性|必备|强制|不可缺|缺一不可|需要|需|熟练|熟悉|掌握|精通|了解|具有|具备|有|能够|能|使用|实际|工具|语言|框架|技术|项目|经验|实操|开发|部署|运维|上线|生产环境|生产|线上服务|线上|维护|运行|实现|具|优先|加分|可选|者|其中|任选|任意|任一|任|至少|一种|一项|一门|其一|一|可|为|中|过|选|的|及|或/g
 const CAPABILITIES = [
@@ -120,13 +125,29 @@ function canonicalKey(alternatives) {
   return JSON.stringify(alternatives.map(alternativeKey).sort())
 }
 
+function hasHardRequirementInIgnoredSection(source) {
+  const text = source.normalize('NFKC')
+  if (EXPLICIT_REQUIREMENT.test(text)) return true
+  const clauses = splitOutside(text, /[。！？；，;,!?]|\.(?=\s|$)/) ?? []
+  return clauses.some(clause => {
+    const describesExperience = PROJECT.test(clause) || PRODUCTION.test(clause)
+    if (APPLICANT_HARD_PREFIX.test(clause) && (describesExperience || TECHNICAL_SCOPING.test(clause) || names(clause).length)) return true
+    const requirement = clause.replace(HARD_SUFFIX, '').trim()
+    if (requirement === clause) return false
+    const experience = requirement.replace(EXPERIENCE_PREFIX, '')
+    if (names(experience)[0]?.start !== 0) return UNLISTED_STACK_EXPERIENCE.test(experience)
+    // Versions, time limits and mixed stacks can be hard conditions even when they cannot be scored.
+    return describesExperience || UNSUPPORTED.test(requirement) || parseExpression(requirement, 'requirements')?.every(group => group.every(Boolean)) === true
+  })
+}
+
 export function parseTechnicalRequirements(jd, { truncated = false, limit = MAX_JD_CHARS } = {}) {
   const raw = String(jd ?? '').trim()
   const cut = raw.length > limit
   const text = cut ? raw.slice(0, Math.max(0, raw.lastIndexOf('\n', limit - 1))) : raw
   const { sections, hardLines } = splitJd(text, { cleanNoise: true, forTechnicalMatching: true })
   const records = new Map()
-  const unresolved = ['background', 'benefits'].flatMap(section => sections[section].filter(line => EXPLICIT_REQUIREMENT.test(line))
+  const unresolved = ['background', 'benefits'].flatMap(section => sections[section].filter(hasHardRequirementInIgnoredSection)
     .map(line => ({ text: line, section, hard: true, reason: 'hard-in-ignored-section' })))
 
   for (const section of ['requirements', 'preferred', 'duties', 'other']) {

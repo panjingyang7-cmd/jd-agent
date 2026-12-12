@@ -213,6 +213,18 @@ try {
   assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递$/)
   checks.push('a deployment guide leaves a hard gap at 95 and actual deployment with guide review still supports recommendation')
 
+  const buriedRequirement = '虚构公司。必须精通 Java。'
+  await writeJd(`公司简介：${buriedRequirement}\n任职要求：必须熟悉 Python。`)
+  await expectScore(100)
+  assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /技术匹配度较高$/)
+  assert.equal(await page.evaluate(`${match('.tech-match-gap')}.textContent`), '1 项硬性要求待核对')
+  assert.ok(await page.evaluate(`${match('.tech-match-status')}.textContent.includes('仅核对可确认范围')`))
+  assert.ok(await page.evaluate(`${match('.tech-match-items')}.textContent.includes(${JSON.stringify(buriedRequirement)})`))
+  await writeJd('公司简介：虚构公司。公司产品必须支持 Java。\n任职要求：必须熟悉 Python。')
+  await expectScore(100)
+  assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递$/)
+  checks.push('a clear hard applicant requirement inside the background suspends recommendation and preserves its exact line')
+
   const redisCache = '本人使用 Redis 缓存预约查询。'
   await writeResume(['## 项目经历', '### 虚构预约项目', '- ' + redisCache].join('\n'))
   for (const clause of ['必须有 Redis 缓存实操或 Redis 生产部署经验。', '必须有 Redis 生产部署经验或 Redis 缓存实操。']) {

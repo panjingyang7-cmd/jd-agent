@@ -109,6 +109,52 @@ test('headings and ambiguous continuation do not hide hard requirements', () => 
   }
 })
 
+test('explicit technical requirements inside background or benefits still suspend recommendation', () => {
+  const facts = extractEngineeringFacts('## 技能\n熟悉 Python。', { includeProvenance: true })
+  for (const line of [
+    '公司简介：示例公司。必须精通 Java。',
+    '公司介绍：示例公司，必须熟练使用 Java。',
+    '福利待遇：带薪年假。务必掌握 Java。',
+    '福利待遇：带薪年假。Must be proficient in Java.',
+    '公司简介：示例公司。应聘者必须精通 Java。',
+    '福利待遇：带薪年假。Candidates must know Java.',
+    '福利待遇：带薪年假。Applicants must have Java project experience.',
+    '公司介绍：示例公司。Java 项目经验不可缺。',
+    '公司介绍：示例公司。Java 至少三年项目经验是硬性要求。',
+    '公司介绍：示例公司。Java 三年经验是硬性要求。',
+    '公司介绍：示例公司。Java/Spring Boot 项目经验是硬性要求。',
+    '公司介绍：示例公司。具备 Java 项目经验是硬性要求。',
+    '公司介绍：示例公司。熟练使用 Java 是硬性要求。',
+    '福利待遇：带薪年假。Java project experience is required.',
+    '福利待遇：带薪年假。Java experience is required for this role.',
+    '福利待遇：带薪年假。Java project experience is a must.',
+    '公司介绍：示例公司。Scala 项目经验不可缺。',
+    '福利待遇：带薪年假。Scala programming experience is required.',
+  ]) {
+    const result = parseTechnicalRequirements(`${line}\n任职要求：熟悉 Python。`)
+    assert.equal(result.scopeComplete, false, line)
+    assert.equal(result.unresolved.length, 1, line)
+    assert.equal(result.unresolved[0].hard, true, line)
+    assert.ok(line.endsWith(result.unresolved[0].text), line)
+    assert.deepEqual(result.requirements.map(terms), [['Python']], line)
+    const match = assessTechnicalMatch({ ...result, candidates: new Map(result.requirements.map(item => [item.id, facts])), resumeAvailable: true, retrieval: 'keyword' })
+    assert.equal(match.score, 100, line)
+    assert.equal(match.recommend, false, line)
+  }
+  for (const line of [
+    '公司介绍：示例公司。公司产品必须支持 Java。',
+    '福利待遇：带薪年假。Java 课程可选。',
+    '公司介绍：示例公司。Java is required for the billing service.',
+    '福利待遇：公司补贴，必须熟练填写报销单。',
+    '福利待遇：差补。Must know the travel reimbursement policy.',
+  ]) {
+    const result = parseTechnicalRequirements(`${line}\n任职要求：熟悉 Python。`)
+    assert.equal(result.scopeComplete, true, line)
+    assert.deepEqual(result.unresolved, [], line)
+    assert.deepEqual(result.requirements.map(terms), [['Python']], line)
+  }
+})
+
 test('cut and previously truncated scope never allows a high match to recommend', () => {
   const partial = parse('熟悉 Java。\n必须具备 Go 项目经验。', { limit: 19 })
   assert.equal(partial.truncated, true)

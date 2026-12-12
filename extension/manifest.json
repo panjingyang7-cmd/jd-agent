@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "JD 打招呼助手 · BOSS 直聘",
-  "version": "1.7.12",
+  "version": "1.7.13",
   "description": "在 BOSS 直聘页面浮动：上传自己的简历、识别 JD 截图，生成可直接复制发送的打招呼。",
   "minimum_chrome_version": "116",
   "permissions": [

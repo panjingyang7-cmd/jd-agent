@@ -199,6 +199,33 @@ test('prerequisites and future dates keep scheduled production work pending', ()
   ]) assert.equal(judge(redis, project(`- ${quote}`)).status, 'direct', quote)
 })
 
+test('forward-looking production wording without a date leaves a hard gap', () => {
+  const { requirements: [redis] } = parseTechnicalRequirements('任职要求：\n必须有 Redis 生产部署经验。')
+  for (const quote of [
+    '本人将在生产环境部署 Redis。',
+    '本人将会把 Redis 部署到生产环境。',
+    '本人使用 PostgreSQL 开发预约接口后将在生产环境部署 Redis。',
+    '本人使用 PostgreSQL 开发预约接口并将会在生产环境部署 Redis。',
+    '本人将在生产环境部署并验证用于预约的 Redis 并发布到生产环境。',
+  ]) {
+    const facts = provenance(project(`- ${quote}`))
+    const result = assess([redis], [[redis.id, facts]], { hardEvidence: facts })
+    assert.equal(result.recommend, false, quote)
+    assert.equal(result.hardGaps[0].reason, 'planned-work', quote)
+    assert.equal(result.hardGaps[0].evidence[0].quote, quote)
+  }
+  for (const quote of [
+    '本人将 Redis 部署到生产环境。',
+    '本人将会话缓存用的 Redis 部署到生产环境。',
+    '本人将在预发验证过的 Redis 部署到生产环境。',
+    '本人将在生产环境部署过两次的 Redis 集群重新部署到生产环境。',
+    '本人将在生产环境部署并验证过的 Redis 集群重新部署到生产环境。',
+    '本人将在线上环境发布后回滚的 Redis 服务部署到生产环境。',
+    '本人已将会在下周迁移的 Redis 节点部署到生产环境。',
+    '本人在生产环境部署 Redis 后将会更新部署手册。',
+  ]) assert.equal(judge(redis, project(`- ${quote}`)).status, 'direct', quote)
+})
+
 test('negated, conflicting or other-owned work cannot satisfy an exact project criterion', () => {
   const java = criterion('java')
   assert.equal(judge(java, '## 技能\n- 熟悉 Java，未在项目中使用。').status, 'unmet')

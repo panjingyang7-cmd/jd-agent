@@ -191,6 +191,7 @@ try {
     '本人准备先使用 Redis 实现预约接口，随后将 PostgreSQL 部署到生产环境。',
     '本人预计完成回归测试后，随后将 PostgreSQL 部署到生产环境。',
     '本人将于下周把 PostgreSQL 部署到生产环境。',
+    '本人将在生产环境部署 PostgreSQL。',
   ]) {
     await writeResume(appointment + deploymentPlan)
     await page.waitFor(`${match('.tech-match-items')}.textContent.includes(${JSON.stringify(deploymentPlan)})`, 35000)

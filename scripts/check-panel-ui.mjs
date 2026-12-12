@@ -1,6 +1,6 @@
 /** UI regression with fictional inputs and local fixed replies; no real model or user profile. */
 import { spawn } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import { connect } from '../dev/cdp.mjs'
@@ -11,6 +11,11 @@ const server = spawn(process.execPath, ['dev/serve.mjs'], { env: { ...process.en
 let browser, page
 const panel = `(document.getElementById('jd-agent-host')?.shadowRoot?.querySelector('iframe')?.contentDocument)`
 const checks = []
+const withModel = process.env.JD_TEST_MATCH_MODEL === '1'
+const networkLog = resolve(profile, 'network.json')
+const reportPath = `build/panel-ui-${withModel ? 'hybrid-' : ''}check.json`
+await rm(reportPath, { force: true })
+let origin, completed = false
 async function wait(fn, label) {
   const end = Date.now() + 20000
   while (Date.now() < end) {
@@ -23,10 +28,11 @@ try {
   let logs = ''
   server.stdout.on('data', chunk => { logs += chunk })
   const port = await wait(() => logs.match(/mock server: http:\/\/127\.0\.0\.1:(\d+)/)?.[1], 'server')
-  browser = spawn(process.env.JD_BROWSER_PATH || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : 'google-chrome'), ['--headless=new', '--no-first-run', '--no-default-browser-check', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--window-size=1360,1000', 'about:blank'], { windowsHide: true, stdio: 'ignore' })
+  origin = `http://127.0.0.1:${port}`
+  browser = spawn(process.env.JD_BROWSER_PATH || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : 'google-chrome'), ['--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', `--log-net-log=${networkLog}`, '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--window-size=1360,1000', 'about:blank'], { windowsHide: true, stdio: 'ignore' })
   const debugPort = await wait(async () => (await readFile(resolve(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0], 'browser')
   page = await connect(debugPort)
-  await page.send('Page.navigate', { url: `http://127.0.0.1:${port}/dev/mock-zhipin.html` })
+  await page.send('Page.navigate', { url: `${origin}/dev/mock-zhipin.html` })
   await page.waitFor('document.getElementById("loadDemo")?.dataset.ready === "1"')
   await page.evaluate('document.getElementById("loadDemo").click()')
   await page.waitFor(`${panel}?.getElementById('resumeCard')?.innerText.includes('已就绪')`)
@@ -111,13 +117,215 @@ try {
   await page.waitFor(`${panel}.getElementById('btnCancelGeneration').classList.contains('hidden') && ${panel}.getElementById('status').textContent.includes('已取消')`)
   assert.deepEqual(await page.evaluate(`[...${panel}.querySelectorAll('.greeting')].map(n=>n.textContent)`), drafts)
   checks.push('a visible cancel action stops regeneration while keeping previous drafts')
-  await writeFile('build/panel-ui-check.json', JSON.stringify({ fictional: true, modelCalls: 'local fixed replies only', checks }, null, 2) + '\n')
-  console.log('Panel UI checks passed:', JSON.stringify(checks))
+  await click('btnCompose')
+  const match = selector => `${panel}.querySelector('#technicalMatchCard ${selector}')`
+  const writeJd = jd => page.evaluate(`(() => {const input=${panel}.getElementById('jdInput'); input.value=${JSON.stringify(jd)}; input.dispatchEvent(new Event('input',{bubbles:true}));})()`)
+  const skills = '## 技能\n技能：Python、FastAPI、Redis、PostgreSQL、Docker、Kafka、Git、SQL、Linux、Django'
+  const writeResume = text => page.evaluate(`JDPlatform.storageSet({resume:{text:${JSON.stringify(text)},fileName:'虚构样本.txt',updatedAt:Date.now()}})`)
+  const soft = ['Python', 'FastAPI', 'Redis', 'PostgreSQL', 'Docker', 'Kafka', 'Git', 'SQL', 'Linux']
+  const requirements = count => ['任职要求：', ...soft.slice(0, count).map(name => `熟悉 ${name}。`), '必须有 Java 项目经验。', '加分项：', '熟悉 Django。'].join('\n')
+  const expectScore = async value => {
+    await page.waitFor(`${match('.tech-match-score')}.textContent.startsWith(${JSON.stringify(value + ' 分')})`, 35000)
+    const mode = withModel ? 'BGE-M3 稀疏 + 稠密 · 本地' : 'BGE-M3 本地模型不可用 · 关键词核对'
+    assert.ok(await page.evaluate(`${match('.tech-match-status')}.textContent.includes(${JSON.stringify(mode)})`))
+  }
+  await writeResume(skills + '\n## 项目经历\n### 示例网页\nI implemented a JavaScript interface.')
+  await writeJd(requirements(9))
+  await expectScore(90)
+  assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /技术匹配度较高$/)
+  assert.equal(await page.evaluate(`${match('.tech-match-gap')}.textContent`), '1 项硬性要求待核对')
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 700, deviceScaleFactor: 1, mobile: false })
+  assert.ok(await page.evaluate(`(() => { const d=${panel}, view=d.getElementById('viewMain'); view.scrollTop=0; const summary=${match('.tech-match-gap')}.getBoundingClientRect(); return summary.bottom<=view.getBoundingClientRect().bottom && d.documentElement.scrollWidth<=d.defaultView.innerWidth })()`))
+  await page.evaluate(`${match('.tech-match-details > summary')}.focus()`)
+  const space = { key: ' ', code: 'Space', windowsVirtualKeyCode: 32 }
+  await page.send('Input.dispatchKeyEvent', { ...space, type: 'rawKeyDown' })
+  await page.send('Input.dispatchKeyEvent', { ...space, type: 'keyUp' })
+  await page.waitFor(`${match('.tech-match-details')}.open`)
+  assert.match(await page.evaluate(`${match('.tech-match-items')}.innerText`), /未体现.*必须有 Java 项目经验/)
+  assert.ok(await page.evaluate(`${match('.tech-match-items')}.innerText.includes('加分项（1 项）')`))
+  checks.push('90/100 with missing hard Java stays high-only, even with JavaScript, with the gap in the 320px first screen and keyboard disclosure')
+  await capture(withModel ? 'ui-technical-hybrid.png' : 'ui-technical-keyword.png')
+
+  const denial = 'I haven’t used Java on a project.'
+  await writeResume(skills + '\n## 项目经历\n### 虚构预约服务\n- ' + denial)
+  await page.waitFor(`${match('.tech-match-items')}.textContent.includes(${JSON.stringify(denial)})`, 35000)
+  await expectScore(90)
+  assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /技术匹配度较高$/)
+  assert.match(await page.evaluate(`${match('.tech-match-coverage')}.textContent`), /明确不满足 1 项/)
+  assert.equal(await page.evaluate(`${match('.tech-match-gap')}.textContent`), '1 项硬性要求待核对')
+  checks.push('an explicit contracted hard Java denial stays visible with its original quote and no recommendation at 90')
+
+  await writeJd(requirements(4))
+  assert.equal(await page.evaluate(`${match('.tech-match-score')}.textContent`), '')
+  await expectScore(80)
+  assert.equal(await page.evaluate(`${match('.tech-match-score')}.textContent`), '80 分')
+  await writeResume(skills + '\n## 项目经历\n### 虚构预约服务\n项目角色：\n参与\n- 使用\nJava 实现预约接口。')
+  await expectScore(100)
+  assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递$/)
+  await page.evaluate(`${match('.tech-match-details')}.open=true; ${match('.tech-match-items')}.querySelector('details[open]')?.removeAttribute('open'); [...${match('.tech-match-items')}.querySelectorAll('details')].find(item=>item.querySelector('summary').textContent.includes('Java')).open=true;`)
+  const quotes = await page.evaluate(`${match('.tech-match-items')}.innerText`)
+  assert.match(quotes, /虚构预约服务/)
+  assert.match(quotes, /使用\nJava 实现预约接口/)
+  await writeJd(requirements(4) + '\n' + '虚构背景正文。'.repeat(2000) + '\n必须有 Rust 项目经验。')
+  await expectScore(100)
+  assert.ok(await page.evaluate(`${match('.tech-match-status')}.textContent.includes('仅核对可确认范围')`))
+  assert.doesNotMatch(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递/)
+  const otherSkills = skills.replace('、PostgreSQL', '')
+  const appointment = otherSkills + '\n## 项目经历\n### 虚构预约服务\n- '
+  const sequenced = '本人使用 PostgreSQL 实现预约接口后将 Redis 部署到生产环境。'
+  const nineSkills = [...soft.filter(name => name !== 'PostgreSQL'), 'Django']
+  await writeJd(['任职要求：', ...nineSkills.map(name => `熟悉 ${name}。`), '必须有 PostgreSQL 生产部署经验。'].join('\n'))
+  await writeResume(appointment + sequenced)
+  await expectScore(95)
+  assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /技术匹配度较高$/)
+  assert.match(await page.evaluate(`${match('.tech-match-coverage')}.textContent`), /部分支持 1 项/)
+  assert.equal(await page.evaluate(`${match('.tech-match-gap')}.textContent`), '1 项硬性要求待核对')
+  assert.ok(await page.evaluate(`${match('.tech-match-items')}.textContent.includes(${JSON.stringify(sequenced)})`))
+  await writeResume(appointment + '本人将 PostgreSQL 部署到生产环境。')
+  await expectScore(100)
+  assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递$/)
+  checks.push('separate deployment of another stack leaves a hard PostgreSQL gap at 95, with the quote intact and a positive production control')
+
+  for (const deploymentPlan of [
+    '本人准备将 PostgreSQL 部署到生产环境。',
+    '本人准备先使用 Redis 实现预约接口，随后将 PostgreSQL 部署到生产环境。',
+    '本人预计完成回归测试后，随后将 PostgreSQL 部署到生产环境。',
+    '本人将于下周把 PostgreSQL 部署到生产环境。',
+    '本人将在生产环境部署 PostgreSQL。',
+    '本人将把 PostgreSQL 部署到生产环境。',
+    '本人将正式在生产环境部署 PostgreSQL。',
+    '本人将在周五把 PostgreSQL 部署到生产环境。',
+  ]) {
+    await writeResume(appointment + deploymentPlan)
+    await page.waitFor(`${match('.tech-match-items')}.textContent.includes(${JSON.stringify(deploymentPlan)})`, 35000)
+    await expectScore(90)
+    assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /技术匹配度较高$/)
+    assert.match(await page.evaluate(`${match('.tech-match-coverage')}.textContent`), /无法核对 1 项/)
+    assert.equal(await page.evaluate(`${match('.tech-match-gap')}.textContent`), '1 项硬性要求待核对')
+  }
+  checks.push('single, multipart, and scheduled PostgreSQL plans show original quotes and a hard gap at 90, without recommendation')
+
+  const guide = '本人核对了在生产环境部署 PostgreSQL 的操作手册。'
+  await writeResume(appointment + guide)
+  await page.waitFor(`${match('.tech-match-items')}.textContent.includes(${JSON.stringify(guide)})`, 35000)
+  await expectScore(95)
+  assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /技术匹配度较高$/)
+  assert.match(await page.evaluate(`${match('.tech-match-coverage')}.textContent`), /部分支持 1 项/)
+  assert.equal(await page.evaluate(`${match('.tech-match-gap')}.textContent`), '1 项硬性要求待核对')
+  await writeResume(appointment + '本人在生产环境部署 PostgreSQL 并核对了在生产环境部署 PostgreSQL 的操作手册。')
+  await expectScore(100)
+  assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递$/)
+  checks.push('a deployment guide leaves a hard gap at 95 and actual deployment with guide review still supports recommendation')
+
+  const buriedRequirement = '虚构公司。必须精通 Java。'
+  await writeJd(`公司简介：${buriedRequirement}\n任职要求：必须熟悉 Python。`)
+  await expectScore(100)
+  assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /技术匹配度较高$/)
+  assert.equal(await page.evaluate(`${match('.tech-match-gap')}.textContent`), '1 项硬性要求待核对')
+  assert.ok(await page.evaluate(`${match('.tech-match-status')}.textContent.includes('仅核对可确认范围')`))
+  assert.ok(await page.evaluate(`${match('.tech-match-items')}.textContent.includes(${JSON.stringify(buriedRequirement)})`))
+  await writeJd('公司简介：虚构公司。公司产品必须支持 Java。\n任职要求：必须熟悉 Python。')
+  await expectScore(100)
+  assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递$/)
+  checks.push('a clear hard applicant requirement inside the background suspends recommendation and preserves its exact line')
+
+  const redisCache = '本人使用 Redis 缓存预约查询。'
+  await writeResume(['## 项目经历', '### 虚构预约项目', '- ' + redisCache].join('\n'))
+  for (const clause of ['必须有 Redis 缓存实操或 Redis 生产部署经验。', '必须有 Redis 生产部署经验或 Redis 缓存实操。']) {
+    await writeJd('任职要求：\n' + clause)
+    await expectScore(100)
+    assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递$/)
+    assert.match(await page.evaluate(`${match('.tech-match-coverage')}.textContent`), /已满足 1 项/)
+    assert.ok(await page.evaluate(`${match('.tech-match-items')}.textContent.includes(${JSON.stringify(redisCache)})`))
+  }
+  checks.push('same-stack OR alternatives count once and keep Redis caching evidence in both orders')
+  const plans = ['计划', '打算', '希望'].map(verb => `- 本人${verb}将 Redis 部署到生产环境。`)
+  const project = ['## 项目经历', '### 虚构预约项目', ...plans].join('\n')
+  for (const clause of ['Redis 缓存实操或 Redis 生产部署经验', 'Redis 生产部署经验或 Redis 缓存实操']) {
+    await writeJd(`任职要求：\n必须有 ${clause}。`)
+    await writeResume(project)
+    await expectScore(0)
+    assert.equal(await page.evaluate(`${match('.tech-match-gap')}.textContent`), '1 项硬性要求待核对')
+    assert.doesNotMatch(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递/)
+    await writeResume(`${project}\n- ${redisCache}`)
+    await expectScore(100)
+    assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递$/)
+    assert.ok(await page.evaluate(`${match('.tech-match-items')}.textContent.includes(${JSON.stringify(redisCache)})`))
+  }
+  checks.push('OR candidates retain actual Redis caching alongside deployment plans in either order')
+  if (withModel) {
+    const stacks = ['Java', 'JavaScript', 'TypeScript', 'Go', 'Rust', 'Kotlin', 'Swift', 'PHP', 'Ruby', 'SQL',
+      'PostgreSQL', 'MySQL', 'Oracle', 'Redis', 'MongoDB', 'SQLite', 'Spring Boot', 'FastAPI', 'Django', 'Flask',
+      'Pydantic', 'Node.js', 'React', 'Vue', 'Docker']
+    const bonus = stacks.flatMap(stack => [`熟悉 ${stack} 优先。`, `有 ${stack} 项目经验优先。`])
+    await writeResume('## 技能\n熟悉 Python。')
+    for (const heading of ['加分项：', '任职要求：']) {
+      await writeJd([heading, ...bonus, '任职要求：', '必须熟悉 Python。'].join('\n'))
+      await expectScore(100)
+      assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递$/, heading)
+      assert.match(await page.evaluate(`${match('.tech-match-status')}.textContent`), /部分加分项超出本地模型上限/)
+      assert.ok(await page.evaluate(`${match('.tech-match-items')}.textContent.includes('这项要求超出本次可核对范围')`))
+    }
+    const longCriterion = '熟悉 '.repeat(300) + 'PostgreSQL。'
+    await writeJd(['任职要求：', '必须熟悉 Python。', '加分项：', longCriterion].join('\n'))
+    await expectScore(100)
+    assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递$/)
+    assert.match(await page.evaluate(`${match('.tech-match-status')}.textContent`), /部分加分项超出本地模型上限/)
+    await writeResume(skills)
+    await writeJd(['任职要求：', ...['Python', 'FastAPI', 'Redis', 'Docker', 'Git'].map(name => `熟悉 ${name}。`), '必须' + longCriterion].join('\n'))
+    await expectScore(83.3)
+    assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /技术匹配度较高$/)
+    assert.match(await page.evaluate(`${match('.tech-match-status')}.textContent`), /部分必需项超出本地模型上限/)
+    assert.equal(await page.evaluate(`${match('.tech-match-gap')}.textContent`), '1 项硬性要求待核对')
+    const longExcerpt = '本人使用 PostgreSQL 实现预约接口，' + '处理虚构预约记录'.repeat(160)
+    await writeResume(['## 技能', '熟悉 Python。', '## 项目经历', '### 虚构预约项目', '- ' + longExcerpt].join('\n'))
+    await writeJd('任职要求：\n必须熟悉 Python。')
+    await expectScore(100)
+    assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /技术匹配度较高$/)
+    assert.match(await page.evaluate(`${match('.tech-match-status')}.textContent`), /部分简历片段超出本地模型上限/)
+    checks.push('BGE budget prioritizes required items, marks skipped bonuses, and fails closed for unavailable required queries or resume excerpts')
+  }
+  await writeJd('')
+  assert.match(await page.evaluate(`${match('.tech-match-status')}.textContent`), /粘贴 JD/)
+  await writeJd('福利待遇：\n弹性工作。')
+  await page.waitFor(`${match('.tech-match-status')}.textContent.includes('未识别到可评分的必需技术要求')`)
+  await page.evaluate("JDPlatform.storageRemove('resume')")
+  await page.waitFor(`${match('.tech-match-status')}.textContent.includes('载入简历')`)
+  assert.equal(await page.evaluate(`${match('.tech-match-score')}.textContent`), '')
+  checks.push('switching JD and stored resume invalidates the result; exact 80, direct hard evidence, original multiline quote, clipping, empty JD, ineligible JD, and missing resume')
+  completed = true
 } catch (error) {
   if (page) await page.screenshot(resolve('build/panel-ui-failure.png')).catch(() => {})
   throw error
 } finally {
+  if (browser && browser.exitCode === null && browser.signalCode === null) {
+    const exited = new Promise(resolve => browser.once('exit', resolve))
+    page?.send('Browser.close').catch(() => {})
+    let closeTimer
+    await Promise.race([exited, new Promise(resolve => { closeTimer = setTimeout(resolve, 5000) })])
+    clearTimeout(closeTimer)
+    if (browser.exitCode === null && browser.signalCode === null) {
+      browser.kill()
+      await exited
+    }
+  }
   page?.close()
-  if (browser && browser.exitCode === null) browser.kill()
   if (server.exitCode === null) server.kill()
+  try {
+    if (browser && completed) {
+      const net = JSON.parse(await readFile(networkLog, 'utf8'))
+      const panelRequests = net.events.filter(event => event.type === net.constants.logEventTypes.URL_REQUEST_START_JOB &&
+        event.params?.initiator === origin && /^https?:/.test(event.params.url)).map(event => event.params)
+      assert.equal(panelRequests.filter(request => new URL(request.url).origin !== origin).length, 0, 'The panel attempted an external request')
+      const modelRequests = panelRequests.filter(request => new URL(request.url).pathname.startsWith('/technical-model/'))
+      assert.ok(modelRequests.some(request => request.url.endsWith('/tokenizer_config.json')))
+      assert.equal(modelRequests.some(request => request.url.endsWith('/model_quantized.onnx')), withModel)
+      assert.ok(modelRequests.every(request => request.method === 'GET' && !request.upload_id && !new URL(request.url).search))
+      checks.push('panel-origin traffic was local, and technical-model requests used fixed static GET paths without uploads')
+    }
+  } finally {
+    await rm(networkLog, { force: true })
+  }
 }
+await writeFile(reportPath, JSON.stringify({ fictional: true, retrieval: withModel ? 'local BGE-M3 WASM' : 'keyword fallback', generation: 'local fixed replies', checks }, null, 2) + '\n')
+console.log('Panel UI checks passed:', JSON.stringify(checks))

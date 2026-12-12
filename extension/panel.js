@@ -7,6 +7,7 @@ import {
   loadLastJd,
   loadResume,
   loadSettings,
+  onResumeChange,
   saveLastJd,
   saveResume,
   saveSettings,
@@ -17,6 +18,7 @@ import { listModels, originPattern, testConnection, testVision, transcribeImage 
 import { ANGLES, TRANSCRIBE_PROMPT } from './src/core/prompt.js'
 import { clearSavedView, loadSavedView, saveView } from './src/core/viewStore.js'
 import { resolveCandidateName, checkCandidateIdentity } from './src/core/identity.js'
+import { mountTechnicalMatch } from './src/technicalMatchPanel.js'
 
 const $ = (id) => document.getElementById(id)
 const esc = (value) =>
@@ -46,11 +48,13 @@ const state = {
   readError: '',
   reading: false,
   jdRevision: 0,
+  jobRouteId: null,
   workspace: 'compose',
 }
 
 let toastTimer = 0
 let saveJdTimer = 0
+let refreshTechnicalMatch = () => {}
 
 init()
 
@@ -82,6 +86,24 @@ async function init() {
     /* 恢复失败不影响正常使用 */
   }
 
+  refreshTechnicalMatch = mountTechnicalMatch({
+    card: $('technicalMatchCard'),
+    getInput: () => ({
+      jd: state.page.technicalJd ?? state.jd,
+      resume: state.resume?.text || '',
+      pending: pageRouteNotice() || ((state.readPending || state.reading || !!state.readError) ? '请选择或核对当前职位' : ''),
+      truncated: !!state.page.readMeta && (typeof state.page.technicalJd !== 'string' || state.page.technicalJdTruncated === true),
+    }),
+  })
+  onResumeChange(async () => {
+    const resume = await loadResume()
+    if (resume?.text === state.resume?.text && resume?.fileName === state.resume?.fileName) return
+    state.resume = resume
+    if (state.resumeEditing) refreshTechnicalMatch()
+    else renderResume()
+    renderResumeInfo()
+  })
+
   state.lastSavedJd = state.jd
   state.style = state.settings.style || '亲和真诚'
   state.variants = Number(state.settings.variants) || 3
@@ -93,6 +115,7 @@ async function init() {
   updateSetupBanner()
   bind()
   renderReadPreview()
+  if (state.page.readMeta) requestHost('job-route').then(result => updateJobRoute(result.jobRouteId)).catch(() => {})
 
   if (state.results.length > 0) {
     renderResults()
@@ -202,6 +225,7 @@ function currentSettingsFromForm() {
 /* ---------------- 简历 ---------------- */
 
 function renderResume() {
+  refreshTechnicalMatch()
   const card = $('resumeCard')
   if (state.resumeEditing) {
     const text = state.resume ? state.resume.text : ''
@@ -228,7 +252,7 @@ function renderResume() {
           <button class="link" type="button" data-action="edit-resume">直接粘贴文本</button>
         </div>
       </div>
-      <p class="tip">简历只保存在本机浏览器，仅用于生成打招呼。</p>`
+      <p class="tip">简历保存在本机浏览器，可本地核对技术要求。</p>`
     bindResumeDrop()
     return
   }
@@ -326,6 +350,7 @@ function renderJd() {
 }
 
 function updateJdCount() {
+  refreshTechnicalMatch()
   const count = state.jd.length
   $('jdCount').textContent = count === 0 ? '0 字' : `${count.toLocaleString('zh-CN')} 字 · ${hanziCount(state.jd)} 汉字`
 }
@@ -354,8 +379,8 @@ function scheduleSaveJd() {
 function viewSnapshot() {
   if (state.generation) {
     const run = state.generation
-    if (!run.results.length) return { ...run.previous, jd: state.jd, savedAt: Date.now() }
-    return { jd: state.jd, jdAtGeneration: run.jd, anchors: run.anchors, page: run.page, results: run.results, savedAt: Date.now() }
+    if (!run.results.length) return { ...run.previous, jd: state.jd, page: state.page, savedAt: Date.now() }
+    return { jd: state.jd, jdAtGeneration: run.jd, anchors: run.anchors, page: state.page, results: run.results, savedAt: Date.now() }
   }
   return {
     jd: state.jd,
@@ -384,20 +409,40 @@ function clearPageRead() {
   renderReadPreview()
 }
 
+function pageRouteNotice() {
+  if (!state.page.readMeta) return ''
+  if (state.jobRouteId === null) return '请重新读取页面以核对职位'
+  if (state.jobRouteId !== (state.page.jobRouteId ?? '')) return '职位已切换，请重新读取页面'
+  return state.page.readNeedsConfirmation ? '上次读取失败，请重新读取页面' : ''
+}
+
+function updateJobRoute(jobRouteId) {
+  if (typeof jobRouteId !== 'string' || jobRouteId === state.jobRouteId) return
+  if (state.jobRouteId !== null && state.readPending) {
+    state.readCandidates = []
+    state.readPending = false
+    state.readError = '职位已切换，请重新读取页面'
+  }
+  state.jobRouteId = jobRouteId
+  renderReadPreview()
+}
+
 function updateJdPresentation() {
-  const reviewing = !!state.page?.readMeta && !state.readPending && !state.readError && $('pageReadDetails').open
+  const reviewing = !!state.page?.readMeta && !state.readPending && !state.readError && !pageRouteNotice() && $('pageReadDetails').open
   $('jdEditor').classList.toggle('hidden', reviewing)
   $('jdFoot').classList.toggle('hidden', reviewing)
 }
 
 function renderReadPreview() {
+  refreshTechnicalMatch()
   const meta = state.page?.readMeta
-  const show = !!meta || state.readPending || !!state.readError
+  const notice = state.readError || pageRouteNotice()
+  const show = !!meta || state.readPending || !!notice
   $('pageReadPreview').classList.toggle('hidden', !show)
   $('pageReadChoices').classList.toggle('hidden', !state.readPending)
-  $('pageReadDetails').classList.toggle('hidden', !meta || state.readPending || !!state.readError)
-  $('pageReadPreview').classList.toggle('read-attention', state.readPending || !!state.readError)
-  $('pageReadMeta').classList.toggle('hidden', !meta || state.readPending || !!state.readError)
+  $('pageReadDetails').classList.toggle('hidden', !meta || state.readPending || !!notice)
+  $('pageReadPreview').classList.toggle('read-attention', state.readPending || !!notice)
+  $('pageReadMeta').classList.toggle('hidden', !meta || state.readPending || !!notice)
   $('pageReadWarnings').classList.add('hidden')
   updateJdPresentation()
   if (!state.busy) $('btnGenerate').disabled = state.readPending || state.reading
@@ -414,7 +459,7 @@ function renderReadPreview() {
     }
     return
   }
-  if (state.readError) { $('pageReadSummary').textContent = state.readError; return }
+  if (notice) { $('pageReadSummary').textContent = notice; return }
   const changes = [meta.skippedBlocks && `略去 ${meta.skippedBlocks} 处操作或隐藏信息`, meta.removedLines && `过滤 ${meta.removedLines} 行按钮或福利`, meta.omittedLines && `精简 ${meta.omittedLines} 条内容`].filter(Boolean)
   $('pageReadSummary').textContent = state.page.title || '已读取当前职位'
   $('pageReadMeta').textContent = `已读取 · ${meta.keptChars.toLocaleString('zh-CN')} 字符${state.page.company ? ` · ${state.page.company}` : ''}`
@@ -429,6 +474,13 @@ function renderReadPreview() {
   $('pageReadSections').innerHTML = Object.entries(labels).filter(([key]) => meta.sections?.[key]?.length).map(([key, label]) => `<section class="read-section"><h3>${label}<span>${meta.sections[key].length} 条</span></h3><ul>${meta.sections[key].map(line => `<li>${esc(line)}</li>`).join('')}</ul></section>`).join('') + `<p class="read-filter-note">原文 ${meta.originalChars} 字符 → 整理后 ${meta.keptChars} 字符。${esc(changes.join('；'))}${changes.length ? '。' : ''}优先保留职责、要求和优先条件；公司背景最多保留约 800 字符。收起分区后可编辑正文。</p>`
 }
 
+async function markReadFailed(message) {
+  state.readError = message
+  if (!state.page.readMeta || state.page.readNeedsConfirmation) return
+  state.page = { ...state.page, readNeedsConfirmation: true }
+  await persistView()
+}
+
 async function readPage(candidateId) {
   if (state.busy || state.reading) return
   const revision = state.jdRevision
@@ -439,31 +491,42 @@ async function readPage(candidateId) {
   button.disabled = true
   button.textContent = '读取中…'
   try {
-    const result = await requestHost('extract-page', { candidateId: typeof candidateId === 'string' ? candidateId : undefined }, 10000)
+    const selection = typeof candidateId === 'string' ? { candidateId, expectedJobRouteId: state.jobRouteId } : {}
+    const result = await requestHost('extract-page', selection, 10000)
     if (state.jdRevision !== revision) {
       toast('已保留你刚编辑的 JD；需要页面内容时请重新读取。')
       return
     }
+    const route = result.page?.jobRouteId
+    if (typeof route === 'string' && state.jobRouteId !== null && route !== state.jobRouteId) {
+      toast('职位已切换，请重新读取页面', 'error')
+      return
+    }
+    if (typeof route === 'string') state.jobRouteId = route
     if (result.ok) {
       $('pageReadDetails').open = false
       state.readPending = false
       state.readError = ''
       state.readCandidates = []
-      state.page = { ...result.page, candidates: undefined }
-      setJd(result.page.jd, { fromPage: true })
+      const { jd, candidates, ...page } = result.page
+      state.page = page
+      setJd(jd, { fromPage: true })
       renderReadPreview()
       persistView()
-      $('jdCard').scrollIntoView({ behavior: 'smooth', block: 'start' })
+      $('viewMain').scrollTop = 0
       toast('已读取所选职位并筛选内容，请核对预览')
     } else {
       state.readCandidates = result.page?.candidates || []
       state.readPending = state.readCandidates.length > 0
-      state.readError = result.error || '未找到明确职位详情，请手动粘贴 JD。'
-      renderReadPreview()
-      toast(state.readError, 'error')
+      const message = result.error || '未找到明确职位详情，请手动粘贴 JD。'
+      await markReadFailed(message)
+      if (state.jdRevision === revision) toast(message, 'error')
     }
   } catch (error) {
-    toast(error && error.message ? error.message : '读取失败', 'error')
+    if (state.jdRevision !== revision) return
+    const message = error && error.message ? error.message : '读取失败'
+    if (state.page.readMeta) await markReadFailed(message)
+    if (state.jdRevision === revision) toast(message, 'error')
   } finally {
     state.reading = false
     button.disabled = false
@@ -603,7 +666,10 @@ function renderSettings() {
     })
     row.appendChild(button)
   }
+  renderResumeInfo()
+}
 
+function renderResumeInfo() {
   const resumeInfo = state.resume
     ? `${(state.settings.name || guessName(state.resume.text) || '简历')} · ${state.resume.text.length.toLocaleString('zh-CN')} 字`
     : '未上传简历'
@@ -866,7 +932,7 @@ async function onGenerate() {
   }
 
   setBusy(true)
-  state.generation = { previous: viewSnapshot(), jd: state.jd, page: { ...state.page }, anchors: null, results: [] }
+  state.generation = { previous: viewSnapshot(), jd: state.jd, anchors: null, results: [] }
   const previousResults = state.results
   const previousAnchors = state.anchors
   const jdUsed = state.jd
@@ -1143,7 +1209,7 @@ function requestHost(type, payload, timeoutMs) {
     let timer = 0
     const onMessage = (event) => {
       const data = event.data
-      if (!data || data.source !== 'jd-agent-host' || data.requestId !== requestId) return
+      if (event.source !== window.parent || !data || data.source !== 'jd-agent-host' || data.requestId !== requestId) return
       window.clearTimeout(timer)
       window.removeEventListener('message', onMessage)
       resolve(data)
@@ -1209,6 +1275,10 @@ function bind() {
   })
 
   $('btnShot').addEventListener('click', () => $('fileShot').click())
+  window.addEventListener('message', (event) => {
+    if (event.source !== window.parent || event.data?.source !== 'jd-agent-host' || event.data?.type !== 'job-route' || event.data.requestId) return
+    updateJobRoute(event.data.jobRouteId)
+  })
   $('btnReadPage').addEventListener('click', readPage)
   $('btnUsePageSource').addEventListener('click', () => readPage($('pageSourceChoice').value))
   $('btnKeepCurrentJd').addEventListener('click', () => {

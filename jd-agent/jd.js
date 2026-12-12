@@ -10,11 +10,13 @@ const GROUPS = [
 ]
 const NOISE = /^(?:收藏|已收藏|立即沟通|继续沟通|立即投递|投递简历|举报|微信扫码分享|分享|不合适|查看更多(?:职位|信息)?|相似职位|推荐职位|相关职位|求职工具|下载\s*APP|前往\s*App|与BOSS随时沟通|展开|收起|点击查看地图)$/i
 const preference = /者优先|经验[^。；]{0,12}优先|背景[^。；]{0,12}优先|加分|优先考虑|preferred|nice to have/i
+const HARD_HEADING = /^\s*(?:(?:必备|必需|必选)(?:技能|条件|要求)|(?:关于)?(?:岗位|任职)?硬性(?:技术)?(?:要求|条件)|minimum qualifications|(?:required|mandatory) (?:technical )?(?:skills|qualifications|requirements)|must[- ]haves?)(?:\s*[:：]\s*|\s*$)/i
 const normalize = value => String(value ?? '').replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ').trim()
 
-export function splitJd(text, { cleanNoise = false } = {}) {
+export function splitJd(text, { cleanNoise = false, forTechnicalMatching = false } = {}) {
   const sections = Object.fromEntries([...GROUPS.map(([key]) => [key, []])])
-  let current = 'other', removedLines = 0, headings = 0
+  const hardLines = new Set()
+  let current = 'other', removedLines = 0, headings = 0, hardScope = false
   // Bracketed headings and inline colon headings are common in BOSS descriptions.
   const expanded = normalize(text).replace(/【([^】\n]{1,30})】/g, '\n$1\n')
     .replace(/([^\n])((?:岗位职责|任职要求|任职资格|优先条件|加分项|公司简介|公司介绍|福利待遇)\s*[:：])/g, '$1\n$2')
@@ -22,18 +24,22 @@ export function splitJd(text, { cleanNoise = false } = {}) {
     let line = raw.trim().replace(/^#{1,6}\s+/, '')
     if (!line) continue
     const headingLine = line.replace(/^[（(]?\d+[）)、.．]\s*/, '')
-    const match = GROUPS.map(([key, , pattern]) => ({ key, match: headingLine.match(pattern) })).find(item => item.match)
+    const hardHeading = forTechnicalMatching && headingLine.match(HARD_HEADING)
+    const match = hardHeading ? { key: 'requirements', match: hardHeading }
+      : GROUPS.map(([key, , pattern]) => ({ key, match: headingLine.match(pattern) })).find(item => item.match)
     if (match) {
       current = match.key
       headings++
+      hardScope = !!hardHeading
       line = headingLine.slice(match.match[0].length).trim()
       if (!line) continue
     }
     if (cleanNoise && NOISE.test(line)) { removedLines++; continue }
-    const category = ['duties', 'requirements', 'other'].includes(current) && preference.test(line) ? 'preferred' : current
+    const category = !forTechnicalMatching && ['duties', 'requirements', 'other'].includes(current) && preference.test(line) ? 'preferred' : current
     if (!sections[category].includes(line)) sections[category].push(line)
+    if (hardScope) hardLines.add(line)
   }
-  return { sections, removedLines, headings }
+  return { sections, removedLines, headings, ...(forTechnicalMatching ? { hardLines } : {}) }
 }
 
 function units(lines) {

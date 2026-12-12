@@ -30,9 +30,11 @@ npm run verify
 npm run verify -- --browser
 ```
 
-浏览器脚本使用独立配置和虚构数据、本地固定回复，不访问真实模型。可用 `JD_BROWSER_PATH` 指定 Chrome 可执行文件。真实模型评测需要另行明确授权；不能把模拟结果说成真实文案质量。
+这条命令将刚生成的标准 ZIP 解压到临时目录，页面读取、持久化及面板三组浏览器检查都从该解包目录读取文件。全部通过后，`build/prepared-extension.json` 的 `browserZipSha256` 记录本次验证的 ZIP 摘要。浏览器使用独立临时配置、虚构数据和本地固定回复。可用 `JD_BROWSER_PATH` 指定 Chrome 可执行文件。可选 BGE-M3 包有独立的[组装与回归命令](docs/TECHNICAL_MATCHING.md#面板和可选本地模型包)。实际 MV3 安装和 BOSS 实站另行验收。真实模型评测需要另行明确授权。
 
 ZIP 为 `dist/jd-agent-extension-当前版本.zip`，只含扩展文件和许可证。同一批文件具有稳定的压缩元数据，便于校验重复构建。工作机与 CI 的文本换行差异仍可能产生不同字节，应以发布附件自身摘要为准。
+
+`npm run verify` 和 `npm run pack:extension` 在写入 ZIP 或同步 `dist/` 前检查扩展源码目录。发现 `.env`、`.env.*`、`.key`、`.pem`、`extension/resume.md` 或符号链接会停止打包，即使文件尚未被 Git 跟踪。可选 BGE-M3 组装复用该预检，只复制返回的源码清单。移出本地文件后可重新运行检查。
 
 ## 同步实际安装目录
 

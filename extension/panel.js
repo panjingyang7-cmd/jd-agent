@@ -413,7 +413,7 @@ function pageRouteNotice() {
   if (!state.page.readMeta) return ''
   if (state.jobRouteId === null) return '请重新读取页面以核对职位'
   if (state.jobRouteId !== (state.page.jobRouteId ?? '')) return '职位已切换，请重新读取页面'
-  return ''
+  return state.page.readNeedsConfirmation ? '上次读取失败，请重新读取页面' : ''
 }
 
 function updateJobRoute(jobRouteId) {
@@ -474,6 +474,13 @@ function renderReadPreview() {
   $('pageReadSections').innerHTML = Object.entries(labels).filter(([key]) => meta.sections?.[key]?.length).map(([key, label]) => `<section class="read-section"><h3>${label}<span>${meta.sections[key].length} 条</span></h3><ul>${meta.sections[key].map(line => `<li>${esc(line)}</li>`).join('')}</ul></section>`).join('') + `<p class="read-filter-note">原文 ${meta.originalChars} 字符 → 整理后 ${meta.keptChars} 字符。${esc(changes.join('；'))}${changes.length ? '。' : ''}优先保留职责、要求和优先条件；公司背景最多保留约 800 字符。收起分区后可编辑正文。</p>`
 }
 
+async function markReadFailed(message) {
+  state.readError = message
+  if (!state.page.readMeta || state.page.readNeedsConfirmation) return
+  state.page = { ...state.page, readNeedsConfirmation: true }
+  await persistView()
+}
+
 async function readPage(candidateId) {
   if (state.busy || state.reading) return
   const revision = state.jdRevision
@@ -511,12 +518,15 @@ async function readPage(candidateId) {
     } else {
       state.readCandidates = result.page?.candidates || []
       state.readPending = state.readCandidates.length > 0
-      state.readError = result.error || '未找到明确职位详情，请手动粘贴 JD。'
-      renderReadPreview()
-      toast(state.readError, 'error')
+      const message = result.error || '未找到明确职位详情，请手动粘贴 JD。'
+      await markReadFailed(message)
+      if (state.jdRevision === revision) toast(message, 'error')
     }
   } catch (error) {
-    toast(error && error.message ? error.message : '读取失败', 'error')
+    if (state.jdRevision !== revision) return
+    const message = error && error.message ? error.message : '读取失败'
+    if (state.page.readMeta) await markReadFailed(message)
+    if (state.jdRevision === revision) toast(message, 'error')
   } finally {
     state.reading = false
     button.disabled = false

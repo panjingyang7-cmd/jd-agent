@@ -142,6 +142,52 @@ try {
   await page.waitFor(`${match('.tech-match-score')}.textContent.includes('100 分') && ${match('.tech-match-score')}.textContent.includes('推荐投递')`)
   const mode = withModel ? 'BGE-M3 稀疏 + 稠密' : '关键词核对'
   assert.ok(await page.evaluate(`${match('.tech-match-status')}.textContent.includes(${JSON.stringify(mode)})`))
+
+  const dropPageReadResponses = () => page.evaluate(`(() => {
+    const frameWindow = ${panel}.defaultView
+    const originalTimeout = frameWindow.setTimeout
+    const ignorePageData = event => {
+      if (event.data?.source === 'jd-agent-host' && event.data.type === 'page-data') event.stopImmediatePropagation()
+    }
+    frameWindow.setTimeout = (fn, delay, ...args) => originalTimeout.call(frameWindow, fn, delay === 10000 ? 50 : delay, ...args)
+    frameWindow.addEventListener('message', ignorePageData, true)
+    frameWindow.restorePageReads = () => {
+      frameWindow.setTimeout = originalTimeout
+      frameWindow.removeEventListener('message', ignorePageData, true)
+    }
+  })()`)
+  await fixture(box('a', '同一路由已更新的虚构 Java 岗位', job('Java')))
+  await dropPageReadResponses()
+  await read()
+  assert.match(await page.evaluate(`${panel}.getElementById('toast').textContent`), /页面没有响应/)
+  assert.ok(await page.evaluate(`${panel}.getElementById('jdInput').value.includes('虚构 Python 岗位')`))
+  await page.waitFor(`${match('.tech-match-status')}.textContent.includes('上次读取失败') || ${match('.tech-match-score')}.textContent.includes('推荐投递')`)
+  assert.match(await page.evaluate(`${match('.tech-match-status')}.textContent`), /上次读取失败/)
+  assert.equal(await page.evaluate(`${match('.tech-match-score')}.textContent`), '')
+
+  await page.send('Page.reload', { ignoreCache: true })
+  await page.waitFor(`${match('.tech-match-status')}?.textContent.includes('上次读取失败')`)
+  assert.equal(await page.evaluate(`${match('.tech-match-score')}.textContent`), '')
+  assert.ok(await page.evaluate(`${panel}.getElementById('jdInput').value.includes('虚构 Python 岗位')`))
+  await dropPageReadResponses()
+  await page.evaluate(`(() => {
+    ${panel}.getElementById('btnReadPage').click()
+    const input = ${panel}.getElementById('jdInput')
+    input.value = '任职要求：必须熟悉 Python。'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })()`)
+  await page.waitFor(`${match('.tech-match-score')}.textContent.includes('推荐投递')`)
+  assert.equal(await page.evaluate(`${panel}.getElementById('jdInput').value`), '任职要求：必须熟悉 Python。')
+  assert.doesNotMatch(await page.evaluate(`${panel}.getElementById('toast').textContent`), /页面没有响应/)
+  await read()
+  assert.match(await page.evaluate(`${panel}.getElementById('toast').textContent`), /页面没有响应/)
+  await page.waitFor(`${match('.tech-match-score')}.textContent.includes('推荐投递')`)
+  await page.evaluate(`${panel}.defaultView.restorePageReads()`)
+  await fixture(box('a', '复核后的虚构 Python 岗位', job('Python')))
+  await read()
+  await page.waitFor(`${match('.tech-match-score')}.textContent.includes('推荐投递')`)
+  checks.push('a failed reread of the same job hides recommendations across refresh and keeps manual edits or a successful reread usable')
+
   const priorCandidate = (await extract()).candidateId
   await route('b')
   await page.waitFor(`${match('.tech-match-status')}.textContent.includes('职位已切换')`, 3500)

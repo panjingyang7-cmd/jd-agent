@@ -192,6 +192,7 @@ try {
     '本人预计完成回归测试后，随后将 PostgreSQL 部署到生产环境。',
     '本人将于下周把 PostgreSQL 部署到生产环境。',
     '本人将在生产环境部署 PostgreSQL。',
+    '本人将把 PostgreSQL 部署到生产环境。',
     '本人将正式在生产环境部署 PostgreSQL。',
     '本人将在周五把 PostgreSQL 部署到生产环境。',
   ]) {

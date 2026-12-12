@@ -28,7 +28,9 @@ const RELATIVE_DEPLOYED_OBJECT = String.raw`的[^。；，,并且把将]{1,64}(?
 const IN_PRODUCTION = String.raw`在\s*(?:正式)?(?:生产环境|线上(?:环境|服务))(?:中)?\s*`
 // A deployment inside the object does not set the tense of a separate main deployment.
 const FORMAL_PRODUCTION_LOCATION = String.raw`正式\s*${IN_PRODUCTION}(?!(?:部署|上线|发布)(?:一段时间|完成|完毕|了[^。；，,并且]{0,24})?${RELATIVE_DEPLOYED_OBJECT})`
-const UNDATED_DEPLOYMENT_PLAN = String.raw`将\s*(?:会\s*(?:把|将|部署|上线|发布)|(?:会\s*)?(?:${FORMAL_PRODUCTION_LOCATION}|${IN_PRODUCTION})(?:把|将|(?:部署|上线|发布)(?!过的|${DEPLOYED_OBJECT})))`
+// In 将把 Redis 部署, 把 introduces the object of a future action. Keep words such as 把手边 and 把关 intact.
+const FUTURE_WITH_DISPOSAL = String.raw`(?:会\s*)?(?:(?:正式|亲自)\s*)*把(?!守|握|持|控(?!制)|关|手(?!工)|柄|玩|戏|字句|脉)`
+const UNDATED_DEPLOYMENT_PLAN = String.raw`将\s*(?:${FUTURE_WITH_DISPOSAL}|会\s*(?:把|将|部署|上线|发布)|(?:会\s*)?(?:${FORMAL_PRODUCTION_LOCATION}|${IN_PRODUCTION})(?:把|将|(?:部署|上线|发布)(?!过的|${DEPLOYED_OBJECT})))`
 // A weekday alone can describe when completed work happened. Require an explicit future action.
 const WEEKDAY = String.raw`(?:本|这|下)?(?:周|星期|礼拜)\s*[一二三四五六日天1-7](?!\d)(?:\s*(?:早上|上午|中午|下午|傍晚|晚上|夜间|早|晚))?`
 const WEEKDAY_ACTION = String.raw`(?:(?:正式|亲自)\s*)*(?:${IN_PRODUCTION})?(?:把(?!守|握|持|控|关)|将|(?:部署|上线|发布)(?!过的|完成的|${DEPLOYED_OBJECT}|(?:一段时间)?${RELATIVE_DEPLOYED_OBJECT}))`

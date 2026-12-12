@@ -23,12 +23,18 @@ const CHINESE_CONTINUATION = /随后|然后|接着|之后|以后|后|并且?|再
 const CHINESE_PERSONAL_SUBJECT = /本人|我(?![们司方校组])/
 const SCHEDULED_TIME = `(?:${FUTURE_TIME.source}|明年)`
 // 将 can introduce an object modified by prior work, e.g. 将在生产环境部署过两次的 Redis 重新部署到生产环境.
-const DEPLOYED_OBJECT = String.raw`(?:过|并[^。；，,]{0,24}过|后)[^。；，,]{0,24}的[^。；，,并且和及]{1,64}(?:部署|上线|发布)(?:到|至|在|于)`
+const DEPLOYED_OBJECT = String.raw`(?:过|并[^。；，,]{0,24}过|(?:好|完成)?后)[^。；，,]{0,24}的[^。；，,并且和及]{1,64}(?:部署|上线|发布)(?:到|至|在|于)`
 const UNDATED_DEPLOYMENT_PLAN = String.raw`将\s*(?:会\s*(?:把|将|部署|上线|发布)|(?:会\s*)?在\s*(?:正式)?(?:生产环境|线上(?:环境|服务))(?:中)?\s*(?:把|将|(?:部署|上线|发布)(?!过的|${DEPLOYED_OBJECT})))`
-const PLAN_START = String.raw`(?:${UNDATED_DEPLOYMENT_PLAN}|(?:将|会)\s*(?:(?:于|在)\s*)?${SCHEDULED_TIME}|${SCHEDULED_TIME}\s*(?:将|会)|${PENDING_CHECKPOINT}|${INTENT_PREFIX}${PLANNED_CHECKPOINT})`
+// A weekday alone can describe when completed work happened. Require an explicit future action.
+const WEEKDAY = String.raw`(?:本|这|下)?(?:周|星期|礼拜)\s*[一二三四五六日天1-7](?!\d)(?:\s*(?:早上|上午|中午|下午|傍晚|晚上|夜间|早|晚))?`
+// 「周五上线的 Redis 服务」 can be the object of a separate deployment.
+const WEEKDAY_DEPLOYED_OBJECT = String.raw`(?:一段时间)?的[^。；，,并且把将]{1,64}(?:部署|上线|发布)(?:到|至|在|于)\s*(?:正式)?(?:生产环境|线上(?:环境|服务))`
+const WEEKDAY_ACTION = String.raw`(?:(?:正式|亲自)\s*)*(?:在\s*(?:正式)?(?:生产环境|线上(?:环境|服务))(?:中)?\s*)?(?:把(?!守|握|持|控|关)|将|(?:部署|上线|发布)(?!过的|完成的|${DEPLOYED_OBJECT}|${WEEKDAY_DEPLOYED_OBJECT}))`
+const WEEKDAY_PLAN = String.raw`(?:(?:将(?:会)?|会)\s*(?:在|于)\s*${WEEKDAY}|(?:在|于)?\s*${WEEKDAY}\s*(?:(?:将\s*)?会|将\s*(?=把)))\s*(?:${WEEKDAY_ACTION}|$)`
+const PLAN_START = String.raw`(?:${UNDATED_DEPLOYMENT_PLAN}|${WEEKDAY_PLAN}|(?:将|会)\s*(?:(?:于|在)\s*)?${SCHEDULED_TIME}|${SCHEDULED_TIME}\s*(?:将|会)|${PENDING_CHECKPOINT}|${INTENT_PREFIX}${PLANNED_CHECKPOINT})`
 // Future dates and checkpoints can describe the deployed object instead of the deployment.
 const PLANNED_CLAUSE = new RegExp(String.raw`^(?:(?:${CHINESE_CONTINUATION.source})\s*)?(?:(?:${CHINESE_PERSONAL_SUBJECT.source})\s*)?${PLAN_START}`)
-const COMPLETED_PERSONAL_ACTION = String.raw`(?:(?:实际(?:上)?|事实上)\s*)?(?:${CHINESE_PERSONAL_SUBJECT.source})\s*已(?:经)?\s*(?:将|把|在|部署|上线|发布)`
+const COMPLETED_PERSONAL_ACTION = String.raw`(?:(?:实际(?:上)?|事实上)\s*(?:(?:${CHINESE_PERSONAL_SUBJECT.source})\s*)?|(?:${CHINESE_PERSONAL_SUBJECT.source})\s*)已(?:经)?\s*(?:将|把|在|部署|上线|发布)`
 const PLAN_BOUNDARY = String.raw`(?:${CHINESE_CONTINUATION.source})(?=\s*(?:(?:(?:${CHINESE_PERSONAL_SUBJECT.source})\s*)?(?:${PLANNED_ACTION.source}|${PLAN_START})|${COMPLETED_PERSONAL_ACTION}))|(?:之前|前)(?=\s*${COMPLETED_PERSONAL_ACTION})`
 const EVIDENCE_BOUNDARY = new RegExp(`(${CLAUSE_BOUNDARY.source}|${PLAN_BOUNDARY})`, 'i')
 const PLAN_CONTINUATION = new RegExp(`^(?:[，,]|${CHINESE_CONTINUATION.source}|之前|前)$`)

@@ -165,7 +165,7 @@ class WorkflowTests(unittest.TestCase):
                 self.assertFalse((self.root / workflow.PREPARED).exists())
                 private_file.unlink()
 
-    def test_bge_staging_uses_the_standard_source_preflight(self):
+    def prepare_bge_staging(self):
         self.prepare_packaging_script()
         stage = self.root / 'scripts/stage-bge-extension.mjs'
         shutil.copy2(Path(__file__).resolve().parents[1] / 'scripts' / stage.name, stage)
@@ -183,6 +183,10 @@ export const checkBgeAssets = model => writeFile(join(model, 'checked'), 'fixtur
         (modules / '@huggingface/tokenizers').mkdir(parents=True)
         (modules / '@huggingface/tokenizers/LICENSE').write_text('fixture license', encoding='utf-8')
         args = ['node', str(stage), str(model), str(modules)]
+        return args, model
+
+    def test_bge_staging_uses_the_standard_source_preflight(self):
+        args, model = self.prepare_bge_staging()
         private_file = self.root / 'extension/.env.local'
         private_file.write_text('FICTIONAL_VALUE=placeholder', encoding='utf-8')
 
@@ -200,6 +204,56 @@ export const checkBgeAssets = model => writeFile(join(model, 'checked'), 'fixtur
         unpacked = Path(result.stdout.strip())
         self.assertEqual((unpacked / 'src/new.js').read_text(encoding='utf-8'), '// untracked fixture')
         self.assertEqual((unpacked / 'technical-model/model.onnx').read_text(encoding='utf-8'), 'fictional model asset')
+        self.assertFalse((unpacked / 'technical-model/model.onnx').samefile(model / 'model.onnx'))
+
+    def test_bge_panel_check_reuses_local_assets_and_cleans_its_temporary_directory(self):
+        args, model = self.prepare_bge_staging()
+        (self.root / 'scripts/check-panel-ui.mjs').write_text('''
+import assert from 'node:assert/strict'
+import { readFile, stat } from 'node:fs/promises'
+import { join } from 'node:path'
+assert.equal(process.env.JD_TEST_MATCH_MODEL, '1')
+const stagedModel = join(process.env.JD_DEMO_EXTENSION_ROOT, 'technical-model/model.onnx')
+assert.deepEqual(await readFile(stagedModel), await readFile(process.env.FIXTURE_MODEL))
+if (process.env.FIXTURE_LINKS !== 'unknown') {
+  const source = await stat(process.env.FIXTURE_MODEL)
+  const staged = await stat(stagedModel)
+  assert.equal(staged.dev === source.dev && staged.ino === source.ino, process.env.FIXTURE_LINKS === '1')
+}
+console.log('fixture panel ran')
+process.exitCode = Number(process.env.FIXTURE_EXIT_CODE)
+''', encoding='utf-8')
+        build = self.root / 'build'
+        build.mkdir(exist_ok=True)
+        link_probe = build / 'fixture-link-probe'
+        try:
+            os.link(model / 'model.onnx', link_probe)
+        except OSError:
+            fixture_links = 'unknown'
+        else:
+            fixture_links = '1'
+            link_probe.unlink()
+        report = build / 'panel-ui-hybrid-check.json'
+        cross_device = self.root / 'scripts/fixture-cross-device.mjs'
+        cross_device.write_text('''
+import fs from 'node:fs/promises'
+import { syncBuiltinESMExports } from 'node:module'
+fs.link = async () => { throw Object.assign(new Error('fictional cross-device link'), { code: 'EXDEV' }) }
+syncBuiltinESMExports()
+''', encoding='utf-8')
+        for expected, launch_prefix, expected_links in ((0, [], fixture_links), (7, [], fixture_links),
+                                                       (0, ['--import', str(cross_device)], '0')):
+            with self.subTest(expected=expected, links=expected_links):
+                workflow.write_json(report, {'run': 'previous'})
+                result = subprocess.run([args[0], *launch_prefix, *args[1:], '--check-panel'], cwd=self.root,
+                                        capture_output=True, text=True,
+                                        env={**os.environ, 'FIXTURE_MODEL': str(model / 'model.onnx'), 'FIXTURE_LINKS': expected_links,
+                                             'FIXTURE_EXIT_CODE': str(expected)})
+                self.assertIn('fixture panel ran', result.stdout)
+                self.assertEqual(result.returncode, expected, result.stderr)
+                self.assertFalse(report.exists())
+                self.assertEqual(list(build.glob('bge-*')), [])
+                self.assertEqual((model / 'model.onnx').read_text(encoding='utf-8'), 'fictional model asset')
 
     def test_prepare_browser_reads_the_fresh_archive_instead_of_a_demo_override(self):
         dist = self.root / 'dist'

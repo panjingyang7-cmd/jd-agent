@@ -51,9 +51,10 @@ node scripts/probe-bge-browser.mjs build/bge-model build/bge-deps/node_modules
 普通扩展 ZIP 内的面板支持本地关键词核对，并显示「BGE-M3 本地模型不可用」。在已有上述模型文件和固定依赖后，可以组装一份带本地模型的解包目录。组装先通过 Python 3.10+ 调用标准 ZIP 的源码预检，再核验指定公开模型和运行时文件的固定哈希。Windows 使用 `PATH` 上的 `python`，Linux 和 macOS 使用 `python3`。`build/bge-extension-*` 只复制通过预检的源码文件和列出的模型依赖。技术匹配 worker 从自己的扩展目录读取文件，简历和 JD 文本通过 worker 内存传递。[打包预检说明](../PUBLISHING.md#一次检查并打包)
 
 ```sh
-bundle=$(node scripts/stage-bge-extension.mjs build/bge-model build/bge-deps/node_modules)
-JD_DEMO_EXTENSION_ROOT="$bundle" JD_TEST_MATCH_MODEL=1 node scripts/check-panel-ui.mjs
+node scripts/stage-bge-extension.mjs --check-panel build/bge-model build/bge-deps/node_modules
 ```
+
+`--check-panel` 运行回环面板验收，检查返回后清理本轮组装目录。模型和运行时通过哈希检查后优先使用硬链接，跨文件系统、硬链接不可用或 Windows 源文件只读时复制相应文件。保留报告 `build/panel-ui-hybrid-check.json`。需要独立的解包目录时，省略 `--check-panel`，命令会复制模型资产并输出目录路径。
 
 面板优先显示分数、硬性缺口及各判证数量。结果随 JD、简历或扩展包重新载入而重算，模型失败时可重试。每项可展开 JD 原句、评分理由和被引用的原文片段，相关检索候选可单独展开。关键词回退沿用同一判证规则。每项的前三条决定正向证据。额外核对范围内已提取的硬性项原文，用于发现明确否定和正反冲突。模型空闲 20 秒后释放 worker。长文只核对完整且已确认的范围。BGE-M3 核对最多处理 64 条简历片段和 48 项要求，单项输入上限 256 token。触及必需项或简历证据的范围限制时会显示原因并抑制推荐。必需项优先占用查询预算。加分项超限时单独显示待核对，已完整核对的必需项仍能据原文决定是否推荐。
 

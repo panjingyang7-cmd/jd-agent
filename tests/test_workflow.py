@@ -233,6 +233,13 @@ export const checkBgeAssets = model => writeFile(join(model, 'checked'), 'fixtur
 
     def test_failed_packaged_browser_check_clears_receipt_and_temporary_files(self):
         self.prepare_receipt()
+        build = self.root / 'build'
+        page_report = build / 'page-reading-check.json'
+        persistence_report = build / 'persistence-check.json'
+        panel_report = build / 'panel-ui-check.json'
+        hybrid_report = build / 'panel-ui-hybrid-check.json'
+        for report in (page_report, persistence_report, panel_report, hybrid_report):
+            workflow.write_json(report, {'run': 'previous'})
         dist = self.root / 'dist'
         dist.mkdir()
         with ZipFile(dist / 'jd-agent-extension-1.3.2.zip', 'w') as archive:
@@ -243,6 +250,9 @@ export const checkBgeAssets = model => writeFile(join(model, 'checked'), 'fixtur
             if command[0] == 'node' and command[1].startswith('scripts/check-'):
                 browser_scripts.append(command[1])
                 self.assertTrue((Path(options['env']['JD_DEMO_EXTENSION_ROOT']) / 'panel.html').is_file())
+                if command[1] == 'scripts/check-page-reading.mjs':
+                    self.assertFalse(any(report.exists() for report in (page_report, persistence_report, panel_report)))
+                    workflow.write_json(page_report, {'run': 'current'})
                 if command[1] == 'scripts/check-persistence.mjs':
                     raise subprocess.CalledProcessError(1, command)
 
@@ -254,6 +264,10 @@ export const checkBgeAssets = model => writeFile(join(model, 'checked'), 'fixtur
 
         self.assertEqual(browser_scripts, ['scripts/check-page-reading.mjs', 'scripts/check-persistence.mjs'])
         self.assertFalse((self.root / workflow.PREPARED).exists())
+        self.assertEqual(workflow.read_json(page_report), {'run': 'current'})
+        self.assertFalse(persistence_report.exists())
+        self.assertFalse(panel_report.exists())
+        self.assertEqual(workflow.read_json(hybrid_report), {'run': 'previous'})
         self.assertEqual(list((self.root / 'build').glob('browser-package-*')), [])
 
 

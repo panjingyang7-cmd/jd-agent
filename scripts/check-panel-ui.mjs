@@ -5,14 +5,15 @@ import assert from 'node:assert/strict'
 import { connect } from '../dev/cdp.mjs'
 import { finishBrowserCheck, startCheckProcess } from '../dev/browserCheck.mjs'
 
+const withModel = process.env.JD_TEST_MATCH_MODEL === '1'
+const reportPath = `build/panel-ui-${withModel ? 'hybrid-' : ''}check.json`
+await rm(reportPath, { force: true })
 await mkdir('build', { recursive: true })
 const profile = await mkdtemp(resolve('build/panel-ui-profile-'))
 let server, browser, page
 const panel = `(document.getElementById('jd-agent-host')?.shadowRoot?.querySelector('iframe')?.contentDocument)`
 const checks = []
-const withModel = process.env.JD_TEST_MATCH_MODEL === '1'
 const networkLog = resolve(profile, 'network.json')
-const reportPath = `build/panel-ui-${withModel ? 'hybrid-' : ''}check.json`
 let origin, completed = false
 async function wait(fn, label) {
   const end = Date.now() + 20000
@@ -23,7 +24,6 @@ async function wait(fn, label) {
   throw new Error('Timed out: ' + label)
 }
 try {
-  await rm(reportPath, { force: true })
   server = await startCheckProcess(process.execPath, ['dev/serve.mjs'], { env: { ...process.env, PORT: '0' }, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
   let logs = ''
   server.stdout.on('data', chunk => { logs += chunk })

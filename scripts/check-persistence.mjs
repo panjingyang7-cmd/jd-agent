@@ -1,9 +1,11 @@
 /** Isolated browser regression for navigation recovery. Fictional data and local fixed replies only. */
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import { connect, connectUrl } from '../dev/cdp.mjs'
 import { finishBrowserCheck, startCheckProcess } from '../dev/browserCheck.mjs'
+const reportPath = 'build/persistence-check.json'
+await rm(reportPath, { force: true })
 await mkdir('build', { recursive: true })
 const profile = await mkdtemp(resolve('build/persistence-profile-'))
 let server, browser, page, other
@@ -99,8 +101,6 @@ try {
   await page.evaluate(`${panel}.querySelectorAll('details.issues').forEach(node=>node.open=true)`)
   assert.ok(await page.evaluate(`${panel}.getElementById('results').innerText.includes('姓名占位符')`))
   checks.push('restored historical placeholder drafts are marked for review')
-  await writeFile('build/persistence-check.json',JSON.stringify({fictional:true,modelCalls:'local fixed replies only',checks},null,2)+'\n')
-  console.log('Persistence browser checks passed:',JSON.stringify(checks))
 } catch(error) {
   if(page) await page.send('Page.bringToFront').catch(()=>{})
   if(page) await page.screenshot(resolve('build/persistence-failure.png')).catch(()=>{})
@@ -108,3 +108,5 @@ try {
 } finally {
   await finishBrowserCheck({ profile, server, browser, pages: [page, other] })
 }
+await writeFile(reportPath, JSON.stringify({ fictional: true, modelCalls: 'local fixed replies only', checks }, null, 2) + '\n')
+console.log('Persistence browser checks passed:', JSON.stringify(checks))

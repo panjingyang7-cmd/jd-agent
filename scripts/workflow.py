@@ -16,6 +16,11 @@ import sys
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG = Path('build/workflow.local.json')
 PREPARED = Path('build/prepared-extension.json')
+BROWSER_CHECKS = (
+    ('check-page-reading.mjs', 'page-reading-check.json'),
+    ('check-persistence.mjs', 'persistence-check.json'),
+    ('check-panel-ui.mjs', 'panel-ui-check.json'),
+)
 
 
 def read_json(path):
@@ -179,7 +184,7 @@ def check_browser_package(root, version):
         with ZipFile(BytesIO(archive)) as packaged:
             packaged.extractall(unpacked)
         env = {**os.environ, 'JD_DEMO_EXTENSION_ROOT': unpacked, 'JD_TEST_MATCH_MODEL': '0'}
-        for name in ['check-page-reading.mjs', 'check-persistence.mjs', 'check-panel-ui.mjs']:
+        for name, _ in BROWSER_CHECKS:
             subprocess.run(['node', f'scripts/{name}'], cwd=root, env=env, check=True)
     return hashlib.sha256(archive).hexdigest()
 
@@ -229,6 +234,9 @@ def main():
     else:
         if args.command == 'prepare':
             (ROOT / PREPARED).unlink(missing_ok=True)
+            if args.browser:
+                for _, report in BROWSER_CHECKS:
+                    (ROOT / 'build' / report).unlink(missing_ok=True)
         version = validate(ROOT, getattr(args, 'tag', None))
         if args.command == 'prepare':
             for command in [ ['node', '--test', *[str(path) for path in sorted((ROOT / 'tests').glob('*.test.mjs'))]], [sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_workflow.py'], ['node', 'scripts/check.mjs'], ['git', 'diff', '--check'], [sys.executable, 'scripts/pack-extension.py', '--sync-local'] ]:

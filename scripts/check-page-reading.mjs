@@ -1,9 +1,11 @@
 /** Real DOM regression in an isolated browser. Fictional jobs only; no remote inference. */
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import { connect } from '../dev/cdp.mjs'
 import { finishBrowserCheck, startCheckProcess } from '../dev/browserCheck.mjs'
+const reportPath = 'build/page-reading-check.json'
+await rm(reportPath, { force: true })
 await mkdir('build', { recursive: true })
 const profile = await mkdtemp(resolve('build/page-reading-profile-'))
 let server, browser, page
@@ -232,11 +234,11 @@ try {
   await page.evaluate(`${panel}.getElementById('pageReadDetails').open=true`)
   await page.waitFor(`${panel}.getElementById('toast').classList.contains('hidden')`)
   await page.screenshot(resolve('build/page-reading-preview.png'))
-  await writeFile('build/page-reading-check.json', JSON.stringify({ fictional: true, remoteModelCalls: 0, retrieval: withModel ? 'local BGE-M3 WASM' : 'keyword fallback', checks }, null, 2) + '\n')
-  console.log('Page reading checks passed:', JSON.stringify(checks))
 } catch (error) {
   if (page) await page.screenshot(resolve('build/page-reading-failure.png')).catch(() => {})
   throw error
 } finally {
   await finishBrowserCheck({ profile, server, browser, pages: [page] })
 }
+await writeFile(reportPath, JSON.stringify({ fictional: true, remoteModelCalls: 0, retrieval: withModel ? 'local BGE-M3 WASM' : 'keyword fallback', checks }, null, 2) + '\n')
+console.log('Page reading checks passed:', JSON.stringify(checks))

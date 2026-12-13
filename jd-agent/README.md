@@ -6,7 +6,7 @@
 
 ## 安装与版本
 
-DSH 插件包：`dsh-plugin-jd-agent`，版本 **1.5.1**，MIT。源码位于仓库的 `jd-agent/` 子目录；仓库根目录是浏览器扩展工作区，不能作为 DSH 插件直接安装。当前采用 Git 来源分发，尚未发布 npm 包。
+DSH 插件包：`dsh-plugin-jd-agent`，版本 **1.8.0**，MIT。源码位于仓库的 `jd-agent/` 子目录；仓库根目录是浏览器扩展工作区，不能作为 DSH 插件直接安装。当前采用 Git 来源分发，尚未发布 npm 包。
 
 在支持自定义索引的 DSH 中，启用「Custom plugin indexes / 自定义插件索引」，进入「发现」，添加：
 
@@ -19,7 +19,7 @@ https://raw.githubusercontent.com/panjingyang7-cmd/jd-agent/main/docs/dsh/index.
 命令行安装同一发布版本：
 
 ```sh
-dsh plugin --profile web add 'git+https://github.com/panjingyang7-cmd/jd-agent.git#v1.5.1&path:/jd-agent'
+dsh plugin --profile web add 'git+https://github.com/panjingyang7-cmd/jd-agent.git#v1.8.0&path:/jd-agent'
 ```
 
 `web` 应替换为实际使用的 profile；桌面端可优先使用「发现」安装。安装后需要配置简历，不能直接使用维护者的经历。若已安装旧的 `@local/jd-agent`，先保留自己的 `resume.md`，通过 DSH 停用旧实例后再启用新版，避免重复注册；不要把个人文件上传到市场。

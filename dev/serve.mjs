@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const projectRoot = path.resolve(here, '..')
-const extRoot = path.join(projectRoot, 'extension')
+const extRoot = path.resolve(process.env.JD_DEMO_EXTENSION_ROOT || path.join(projectRoot, 'extension'))
 const devRoot = here
 const PORT = Number(process.env.PORT ?? 8080)
 
@@ -21,6 +21,7 @@ const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',
+  '.wasm': 'application/wasm',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.png': 'image/png',
@@ -187,17 +188,25 @@ const server = http.createServer(async (req, res) => {
     return
   }
 
-  fs.readFile(filePath, (error, data) => {
-    if (error) {
+  fs.stat(filePath, (error, stat) => {
+    if (error || !stat.isFile()) {
       res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' })
       res.end('not found: ' + pathname)
       return
     }
-    res.writeHead(200, {
+    const headers = {
       'content-type': MIME[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
+      'content-length': stat.size,
       'cache-control': 'no-store',
-    })
-    res.end(data)
+    }
+    if (pathname === '/src/core/technicalMatchWorker.js') {
+      headers['content-security-policy'] = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'"
+    }
+    res.writeHead(200, headers)
+    const stream = fs.createReadStream(filePath)
+    stream.on('error', error => res.destroy(error))
+    res.on('close', () => stream.destroy())
+    stream.pipe(res)
   })
 })
 

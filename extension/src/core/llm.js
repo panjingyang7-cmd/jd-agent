@@ -36,7 +36,19 @@ function friendlyStatus(status, detail) {
   return `模型接口返回错误（HTTP ${status}）${detail ? `：${detail}` : ''}`
 }
 
-async function requestCompletion({ baseURL, apiKey, model, messages, maxTokens, temperature, signal, timeoutMs, enableThinking }) {
+const tokenCount = value => Number.isSafeInteger(value) && value >= 0 ? value : null
+
+function responseUsage(usage) {
+  return {
+    inputTokens: tokenCount(usage?.prompt_tokens) ?? tokenCount(usage?.input_tokens),
+    outputTokens: tokenCount(usage?.completion_tokens) ?? tokenCount(usage?.output_tokens),
+    cachedInputTokens: tokenCount(usage?.prompt_tokens_details?.cached_tokens) ?? tokenCount(usage?.prompt_cache_hit_tokens),
+    uncachedInputTokens: tokenCount(usage?.prompt_cache_miss_tokens),
+    reasoningTokens: tokenCount(usage?.completion_tokens_details?.reasoning_tokens),
+  }
+}
+
+async function requestCompletion({ baseURL, apiKey, model, messages, maxTokens, temperature, signal, timeoutMs, enableThinking, onRequest }) {
   const endpoint = resolveEndpoint(baseURL)
   const key = String(apiKey ?? '').trim()
   if (!String(model ?? '').trim()) throw new LlmError('还没有填写模型名，请先在设置里配置')
@@ -59,6 +71,7 @@ async function requestCompletion({ baseURL, apiKey, model, messages, maxTokens, 
   }
 
   try {
+    if (signal?.aborted) throw new LlmError('已取消生成')
     const headers = { 'content-type': 'application/json' }
     if (key) headers.authorization = `Bearer ${key}`
     const payload = {
@@ -78,26 +91,35 @@ async function requestCompletion({ baseURL, apiKey, model, messages, maxTokens, 
       sentThinkingFlag = true
     }
 
-    const send = (body) => fetch(endpoint, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(body),
-      signal: controller.signal,
-    })
-
-    let response = await send(payload)
-    let text = await response.text()
-
-    if (!response.ok && sentThinkingFlag && (response.status === 400 || response.status === 422)) {
-      delete payload.enable_thinking
-      response = await send(payload)
-      text = await response.text()
+    async function send(compatibilityRetry) {
+      const finish = onRequest?.({ model: payload.model, compatibilityRetry })
+      const started = performance.now()
+      let status, httpStatus, data
+      try {
+        const response = await fetch(endpoint, { method: 'POST', headers, body: JSON.stringify(payload), signal: controller.signal })
+        httpStatus = response.status
+        const text = await response.text()
+        try { data = JSON.parse(text) } catch { /* The caller formats invalid responses. */ }
+        const content = extractContent(data)
+        status = !response.ok ? 'http-error' : data === undefined ? 'invalid-response' : content ? 'success' : 'empty-response'
+        return { response, text, data, content }
+      } catch (error) {
+        status = signal?.aborted ? 'cancelled' : controller.signal.aborted ? 'timeout' : 'network-error'
+        throw error
+      } finally {
+        finish?.({ status, httpStatus: httpStatus ?? null, elapsedMs: Math.round(performance.now() - started), ...responseUsage(data?.usage) })
+      }
     }
 
-    let data
-    try {
-      data = JSON.parse(text)
-    } catch (error) {
+    let result = await send(false)
+    if (!result.response.ok && sentThinkingFlag && (result.response.status === 400 || result.response.status === 422)) {
+      delete payload.enable_thinking
+      if (signal?.aborted) throw new LlmError('已取消生成')
+      result = await send(true)
+    }
+
+    const { response, text, data, content } = result
+    if (data === undefined) {
       if (!response.ok) throw new LlmError(friendlyStatus(response.status, text.slice(0, 200)), response.status)
       throw new LlmError('接口返回的不是合法 JSON，请检查 API 地址是否填成了网页地址')
     }
@@ -107,7 +129,6 @@ async function requestCompletion({ baseURL, apiKey, model, messages, maxTokens, 
       throw new LlmError(friendlyStatus(response.status, detail ? String(detail).slice(0, 300) : ''), response.status)
     }
 
-    const content = extractContent(data)
     if (!content) throw new LlmError('模型返回了空内容，换一个模型或稍后再试')
     return content
   } catch (error) {

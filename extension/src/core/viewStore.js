@@ -34,7 +34,7 @@ function enqueue(operation) {
 function selectView(records) {
   const current = records[currentKey], recent = records[RECENT_KEY]
   if (current?.results?.length) return { view: current, scope: 'tab' }
-  if (recent?.results?.length) return { view: { ...recent, ...(typeof current?.jd === 'string' ? { jd: current.jd } : {}), ...(current?.page ? { page: current.page } : {}) }, scope: 'global' }
+  if (recent?.results?.length) return { view: { ...recent, ...(typeof current?.jd === 'string' ? { jd: current.jd, page: current.page || {} } : {}) }, scope: 'global' }
   return current ? { view: current, scope: 'tab' } : null
 }
 

@@ -1,13 +1,14 @@
 /** Isolated browser regression for navigation recovery. Fictional data and local fixed replies only. */
-import { spawn } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import { connect, connectUrl } from '../dev/cdp.mjs'
+import { finishBrowserCheck, startCheckProcess } from '../dev/browserCheck.mjs'
+const reportPath = 'build/persistence-check.json'
+await rm(reportPath, { force: true })
 await mkdir('build', { recursive: true })
 const profile = await mkdtemp(resolve('build/persistence-profile-'))
-const server = spawn(process.execPath, ['dev/serve.mjs'], { env: { ...process.env, PORT: '0' }, windowsHide: true, stdio: ['ignore','pipe','pipe'] })
-let browser, page, other
+let server, browser, page, other
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
 async function waitFor(fn, label) {
   const end = Date.now() + 20000
@@ -20,11 +21,12 @@ const readDrafts = target => target.evaluate(resultText)
 async function ready(target, count) { await target.waitFor(`${panel}?.getElementById('resumeCard')?.innerText.includes('已就绪') && ${panel}.querySelectorAll('.result:not(.skeleton) .greeting').length === ${count}`, 20000) }
 const checks = []
 try {
+  server = await startCheckProcess(process.execPath, ['dev/serve.mjs'], { env: { ...process.env, PORT: '0' }, windowsHide: true, stdio: ['ignore','pipe','pipe'] })
   let logs = ''
   server.stdout.on('data', chunk => { logs += chunk })
   const port = await waitFor(() => logs.match(/mock server: http:\/\/127\.0\.0\.1:(\d+)/)?.[1], 'server')
   const url = `http://127.0.0.1:${port}/dev/mock-zhipin.html`
-  browser = spawn(process.env.JD_BROWSER_PATH || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : 'google-chrome'), ['--headless=new','--no-first-run','--no-default-browser-check','--remote-debugging-port=0',`--user-data-dir=${profile}`,'about:blank'], { windowsHide:true, stdio:'ignore' })
+  browser = await startCheckProcess(process.env.JD_BROWSER_PATH || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : 'google-chrome'), ['--headless=new','--no-first-run','--no-default-browser-check','--remote-debugging-port=0',`--user-data-dir=${profile}`,'about:blank'], { windowsHide:true, stdio:'ignore' })
   const debugPort = await waitFor(async () => (await readFile(resolve(profile,'DevToolsActivePort'),'utf8')).split('\n')[0], 'browser')
   page = await connect(debugPort)
   await page.send('Page.navigate', {url})
@@ -86,20 +88,25 @@ try {
   assert.deepEqual(await readDrafts(page),[])
   assert.equal(await page.evaluate(`${panel}.getElementById('jdInput').value`),'')
   checks.push('explicit clear is not resurrected after refresh')
-  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `if(location.pathname === '/panel.html') { const key='jdagent.view:'+(new URLSearchParams(location.search).get('tab') || 'default'); const view={jd:'虚构岗位',jdAtGeneration:'虚构岗位',results:[{angle:'综合',greeting:${JSON.stringify('我是XXX，参与虚构任务服务开发。')},checksPassed:true}]}; localStorage.setItem(key,JSON.stringify(view)); }` })
-  await page.send('Page.reload',{ignoreCache:true})
+  // Leave the panel before seeding history so its pagehide autosave has already run.
+  const historyKey = await page.evaluate(`'jdagent.view:' + (new URLSearchParams(${panel}.location.search).get('tab') || 'default')`)
+  const historyPage = new URL('/examples/engineering-cases.json', url).href
+  await page.send('Page.navigate', { url: historyPage })
+  await page.waitFor(`location.href === ${JSON.stringify(historyPage)}`)
+  const history = { jd: '虚构岗位', jdAtGeneration: '虚构岗位', results: [{ angle: '综合', greeting: '我是XXX，参与虚构任务服务开发。', checksPassed: true }] }
+  await page.evaluate(`localStorage.setItem(${JSON.stringify(historyKey)}, ${JSON.stringify(JSON.stringify(history))})`)
+  await page.send('Page.navigate', { url })
   await ready(page,1)
+  assert.deepEqual(await readDrafts(page), history.results.map(item => item.greeting))
   await page.evaluate(`${panel}.querySelectorAll('details.issues').forEach(node=>node.open=true)`)
   assert.ok(await page.evaluate(`${panel}.getElementById('results').innerText.includes('姓名占位符')`))
   checks.push('restored historical placeholder drafts are marked for review')
-  await writeFile('build/persistence-check.json',JSON.stringify({fictional:true,modelCalls:'local fixed replies only',checks},null,2)+'\n')
-  console.log('Persistence browser checks passed:',JSON.stringify(checks))
 } catch(error) {
   if(page) await page.send('Page.bringToFront').catch(()=>{})
   if(page) await page.screenshot(resolve('build/persistence-failure.png')).catch(()=>{})
   throw error
 } finally {
-  other?.close(); page?.close()
-  if(browser && browser.exitCode===null) browser.kill()
-  if(server.exitCode===null) server.kill()
+  await finishBrowserCheck({ profile, server, browser, pages: [page, other] })
 }
+await writeFile(reportPath, JSON.stringify({ fictional: true, modelCalls: 'local fixed replies only', checks }, null, 2) + '\n')
+console.log('Persistence browser checks passed:', JSON.stringify(checks))

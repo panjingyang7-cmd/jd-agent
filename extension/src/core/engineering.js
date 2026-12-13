@@ -18,7 +18,58 @@ const TASKS = [
 const TECHNOLOGIES = ['LangGraph', 'RAG', 'Function Calling', 'Pydantic', 'PostgreSQL', 'SKIP LOCKED', 'FastAPI', 'Python', 'Redis', 'MySQL', 'WebSocket', 'Milvus', 'BGE-M3', 'BGE Reranker', 'BM25', 'BERT', 'RagAS', 'Docker Compose', 'Docker', 'Linux', 'vLLM', 'Pandas', 'NumPy']
 const has = (text, term) => String(text).toLowerCase().includes(term.toLowerCase())
 const actionPattern = /参与|接入|实现|使用|通过|基于|构建|校验|设置|记录|检索|部署|接收|领取|恢复|分块|标注|评估|测试|整理|负责|保存|缓存|输出|回填|重排|精排|开发/
+const englishAction = /\b(?:used|built|implemented|deployed|developed|integrated|configured|launched|operated|validated|maintained)\b/i
 const roleOf = (text, fallback = '') => /参与|协助/.test(text) ? '参与' : /主导|牵头/.test(text) ? '主导' : /独立负责/.test(text) ? '独立负责' : /负责/.test(text) ? '负责' : fallback || '未明确'
+const itemPrefix = /^(?:[-*+]\s+|[•●▪·]\s*|\d+[.、)）]\s*)/
+const plainSection = /^(?:项目经历|项目经验|实习经历|工作经历|工作经验|专业技能|个人技能|技术能力|技能|教育背景|教育经历|自我评价|projects?|skills|education|(?:work )?experience)$/i
+const roleLabel = /^(?:项目角色|职责|角色)\s*[:：]/
+const roleStart = /^(?:参与|协助|主导|牵头|独立负责|负责)/
+const roleOnly = /^(?:开发|实现|设计|测试|维护)?[。.!！]?$/
+const deniedOrOtherWork = /(?:未|没有|不)(?:曾|直接|实际)?(?:参与|协助|负责|主导|牵头|独立负责|实现|开发)|(?:由|交给)(?:同事|他人|其他成员|\p{Script=Han}{0,8}(?:团队|组))|(?:同事|他人|其他成员)(?:负责|主导|实现|开发)/u
+const fieldLabel = /^[\p{L}\d][\p{L}\d ]{0,18}[:：]/u
+const danglingPhrase = /[，,、（(]$|(?:通过|使用|基于|采用|利用|参与|协助|负责|主导|牵头|以及|并|将)$/
+
+function unwrapEvidence(value) {
+  return value.replace(/(?<=[A-Za-z0-9])[ \t]*\r?\n[ \t]*(?=[A-Za-z0-9])/g, ' ')
+    .replace(/[ \t]*\r?\n[ \t]*/g, '')
+}
+
+// The parser may emit one line per PDF row. Join only when the previous text
+// needs a continuation or a Markdown item has an indented continuation.
+function* engineeringUnits(resume) {
+  const lines = String(resume).split(/\r?\n/)
+  let roleValueLine = -1
+  for (let index = 0; index < lines.length; index++) {
+    const first = lines[index].trim()
+    if (!first) continue
+    const item = itemPrefix.test(first)
+    const text = first.replace(itemPrefix, '')
+    const start = index
+    const structural = text.startsWith('#') || plainSection.test(text) || fieldLabel.test(text)
+    let evidence = text
+    const roleValue = roleLabel.test(text) && /[:：]$/.test(text) ? lines[index + 1]?.trim() || '' : ''
+    if (roleStart.test(roleValue)) {
+      evidence += `\n${lines[index + 1]}`
+      if (roleOnly.test(roleValue.replace(roleStart, '').trim())) index++
+      else roleValueLine = index + 1
+    } else if (!structural) {
+      let previous = text
+      while (index + 1 < lines.length) {
+        const raw = lines[index + 1]
+        const next = raw.trim()
+        if (!next || itemPrefix.test(next) || next.startsWith('#') || plainSection.test(next) || fieldLabel.test(next) || /^【.+】$/.test(next)) break
+        if (!danglingPhrase.test(previous) && !(item && /^[ \t]+\S/.test(raw) && !/[。！？.!?；;]$/.test(previous))) break
+        evidence += `\n${raw}`
+        previous = next
+        index++
+      }
+    }
+    const joined = unwrapEvidence(evidence)
+    // A role description can mention teammates' work or what the candidate did not do.
+    if (start === roleValueLine && deniedOrOtherWork.test(joined)) continue
+    yield { index: start, text: joined, evidence }
+  }
+}
 
 export function extractRequirements(jd) {
   let kind = 'core'
@@ -38,35 +89,36 @@ export function extractRequirements(jd) {
 }
 
 /** A stack list is not proof of a project action. Keep roles and project boundaries with every quote. */
-export function extractEngineeringFacts(resume) {
-  let section = 'unknown', project = '', role = ''
+export function extractEngineeringFacts(resume, { includeProvenance = false, matchTechnicalLine } = {}) {
+  let section = 'unknown', project = '', role = '', roleEvidence = ''
   const facts = []
-  for (const [index, raw] of String(resume).split('\n').entries()) {
-    const text = raw.trim().replace(/^[-*]\s+|^\d+[.、]\s*/, '')
-    if (!text) continue
+  for (const { index, text, evidence } of engineeringUnits(resume)) {
     const heading = text.match(/^(#{1,6})\s+(.+)$/)
-    if (heading) {
-      if (heading[1].length <= 2) {
-        section = /技能|能力|skill/i.test(heading[2]) ? 'skills' : /项目|实习|工作|经历|project|experience/i.test(heading[2]) ? 'project' : 'other'
-        project = ''; role = ''
-      } else { project = heading[2]; role = '' }
+    if (heading || plainSection.test(text)) {
+      const title = heading?.[2] ?? text
+      if (!heading || heading[1].length <= 2) {
+        section = /技能|能力|skill/i.test(title) ? 'skills' : /项目|实习|工作|project|experience/i.test(title) ? 'project' : 'other'
+        project = ''; role = ''; roleEvidence = ''
+      } else { project = title; role = ''; roleEvidence = '' }
       continue
     }
-    if (/^(?:项目角色|职责|角色)\s*[:：]/.test(text)) { role = roleOf(text); continue }
-    if (/^(?:项目|项目名称)\s*[:：]/.test(text)) { project = text.replace(/^.*?[:：]/, ''); section = 'project'; role = ''; continue }
+    if (roleLabel.test(text)) { role = roleOf(text); roleEvidence = evidence; continue }
+    if (/^(?:项目|项目名称)\s*[:：]/.test(text)) { project = text.replace(/^.*?[:：]/, ''); section = 'project'; role = ''; roleEvidence = ''; continue }
     const technologies = TECHNOLOGIES.filter(term => has(text, term))
     const tasks = TASKS.filter(task => task.terms.test(text))
-    if (!technologies.length && !tasks.length && !actionPattern.test(text)) continue
     const listed = /^(?:技术栈|技能|技术能力)\s*[:：]|^(?:熟悉|掌握|了解|学习过)/.test(text)
+    const hasAction = actionPattern.test(text) || (includeProvenance && englishAction.test(text))
+    if (!technologies.length && !tasks.length && !hasAction && !(includeProvenance && (section === 'skills' || listed || matchTechnicalLine?.(text)))) continue
     const awareness = /仅了解|了解|学习过|尚未实践|未实践|未使用|没有.*经验/.test(text)
-    const actual = !listed && !awareness && section !== 'skills' && actionPattern.test(text)
+    const actual = !listed && !awareness && section !== 'skills' && hasAction
     const strength = actual ? 'project' : awareness ? 'awareness' : 'listed'
     const evidenceTasks = tasks.map(task => ({ id: task.id, label: task.label,
       groups: task.details.map(group => group.filter(term => has(text, term))),
       actions: task.actions.filter(term => has(text, term)) }))
       .filter(task => task.groups.every(group => group.length) && task.actions.length)
+    const source = section === 'skills' || section === 'project' ? section : 'other'
     facts.push({ id: `line-${index + 1}`, project: project || (section === 'project' ? '相关经历' : ''), role: roleOf(text, role), strength,
-      evidence: text, technologies, tasks: evidenceTasks })
+      evidence, technologies, tasks: evidenceTasks, ...(includeProvenance ? { source, roleEvidence } : {}) })
   }
   return facts
 }
@@ -85,12 +137,14 @@ export function engineeringPlan(jd, resume, proposals = []) {
   })
   for (const [index, row] of (Array.isArray(proposals) ? proposals : []).entries()) {
     const requirement = typeof row?.requirement === 'string' ? row.requirement.trim() : ''
-    const evidence = typeof row?.evidence === 'string' ? row.evidence.trim() : ''
-    const mechanism = typeof row?.mechanism === 'string' ? row.mechanism.trim() : ''
-    const action = typeof row?.action === 'string' ? row.action.trim() : ''
-    const fact = inventory.find(item => item.strength === 'project' && evidence.length >= 8 && item.evidence.includes(evidence))
-    if (!requirement || !String(jd).includes(requirement) || !fact || mechanism.length < 4 || !fact.evidence.includes(mechanism) || /^[A-Za-z][A-Za-z0-9.+#_-]*$/.test(mechanism) || TECHNOLOGIES.some(term => term.toLowerCase() === mechanism.toLowerCase())) continue
-    if (action.length < 2 || !actionPattern.test(action) || !fact.evidence.includes(action)) continue
+    const evidence = typeof row?.evidence === 'string' ? unwrapEvidence(row.evidence.trim()) : ''
+    const mechanism = typeof row?.mechanism === 'string' ? unwrapEvidence(row.mechanism.trim()) : ''
+    const action = typeof row?.action === 'string' ? unwrapEvidence(row.action.trim()) : ''
+    const fact = inventory.find(item => item.strength === 'project' && evidence.length >= 8 && unwrapEvidence(item.evidence).includes(evidence))
+    if (!requirement || !String(jd).includes(requirement) || !fact) continue
+    const factText = unwrapEvidence(fact.evidence)
+    if (mechanism.length < 4 || !factText.includes(mechanism) || /^[A-Za-z][A-Za-z0-9.+#_-]*$/.test(mechanism) || TECHNOLOGIES.some(term => term.toLowerCase() === mechanism.toLowerCase())) continue
+    if (action.length < 2 || !actionPattern.test(action) || !factText.includes(action)) continue
     const req = requirements.find(item => item.text.includes(requirement))
     weighted.push({ ...fact, requirement, requirementKind: req?.kind || 'core', task: `semantic-${index}`, label: requirement.slice(0, 22),
       groups: [[mechanism], [action]], actions: [action], score: (req?.kind === 'duty' ? 20 : req?.kind === 'preferred' ? 8 : 16) + 14, matchSource: 'model_quote' })

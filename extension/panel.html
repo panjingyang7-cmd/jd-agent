@@ -44,6 +44,23 @@
           <span class="banner-arrow">→</span>
         </button>
 
+        <section class="card tech-match" id="technicalMatchCard" aria-labelledby="technicalMatchTitle">
+          <div class="card-head">
+            <h2 class="card-title" id="technicalMatchTitle">技术要求匹配度</h2>
+            <button class="link tech-match-retry" type="button" hidden>重新核对</button>
+          </div>
+          <div class="tech-match-summary" role="status">
+            <p class="tech-match-score"></p>
+            <p class="tech-match-gap"></p>
+            <p class="tech-match-status"></p>
+            <p class="tech-match-coverage"></p>
+          </div>
+          <details class="tech-match-details" hidden>
+            <summary>查看要求与原文证据</summary>
+            <div class="tech-match-items"></div>
+          </details>
+        </section>
+
         <section class="card" id="resumeCard"></section>
 
         <section class="card jd-card" id="jdCard">
@@ -190,12 +207,16 @@
             <button class="mini" id="btnClearResume" type="button">清除简历</button>
           </div>
           <div class="data-row">
+            <span class="muted">最近 100 次生成与截图识别的模型用量</span>
+            <button class="mini" id="btnExportUsage" type="button">导出用量</button>
+          </div>
+          <div class="data-row">
             <span class="muted">简历、Key 都只保存在这台电脑的浏览器里</span>
             <button class="mini danger" id="btnClearAll" type="button">清除全部</button>
           </div>
         </section>
 
-        <p class="version">JD 打招呼助手 v1.5.1 · 只生成文字，不会替你发送消息</p>
+        <p class="version">JD 打招呼助手 v1.8.0 · 只生成文字，不会替你发送消息</p>
       </main>
 
       <div class="toast hidden" id="toast"></div>

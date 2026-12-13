@@ -1,13 +1,12 @@
 /** Real DOM regression in an isolated browser. Fictional jobs only; no remote inference. */
-import { spawn } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import { connect } from '../dev/cdp.mjs'
+import { finishBrowserCheck, startCheckProcess } from '../dev/browserCheck.mjs'
 await mkdir('build', { recursive: true })
 const profile = await mkdtemp(resolve('build/page-reading-profile-'))
-const server = spawn(process.execPath, ['dev/serve.mjs'], { env: { ...process.env, PORT: '0' }, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
-let browser, page
+let server, browser, page
 async function wait(fn, label) {
   const end = Date.now() + 20000
   while (Date.now() < end) { try { const result = await fn(); if (result) return result } catch {} await new Promise(resolve => setTimeout(resolve, 100)) }
@@ -19,10 +18,11 @@ const duties = '<h3>岗位职责</h3><p>开发 Python 接口，接收请求并�
 const checks = []
 const withModel = process.env.JD_TEST_MATCH_MODEL === '1'
 try {
+  server = await startCheckProcess(process.execPath, ['dev/serve.mjs'], { env: { ...process.env, PORT: '0' }, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
   let logs = ''
   server.stdout.on('data', chunk => { logs += chunk })
   const port = await wait(() => logs.match(/mock server: http:\/\/127\.0\.0\.1:(\d+)/)?.[1], 'server')
-  browser = spawn(process.env.JD_BROWSER_PATH || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : 'google-chrome'), ['--headless=new', '--no-first-run', '--no-default-browser-check', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--window-size=1360,1000', 'about:blank'], { windowsHide: true, stdio: 'ignore' })
+  browser = await startCheckProcess(process.env.JD_BROWSER_PATH || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : 'google-chrome'), ['--headless=new', '--no-first-run', '--no-default-browser-check', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--window-size=1360,1000', 'about:blank'], { windowsHide: true, stdio: 'ignore' })
   const debugPort = await wait(async () => (await readFile(resolve(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0], 'browser')
   page = await connect(debugPort)
   await page.send('Page.navigate', { url: `http://127.0.0.1:${port}/dev/mock-zhipin.html` })
@@ -238,7 +238,5 @@ try {
   if (page) await page.screenshot(resolve('build/page-reading-failure.png')).catch(() => {})
   throw error
 } finally {
-  page?.close()
-  if (browser && browser.exitCode === null) browser.kill()
-  if (server.exitCode === null) server.kill()
+  await finishBrowserCheck({ profile, server, browser, pages: [page] })
 }

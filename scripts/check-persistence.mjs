@@ -1,13 +1,12 @@
 /** Isolated browser regression for navigation recovery. Fictional data and local fixed replies only. */
-import { spawn } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import { connect, connectUrl } from '../dev/cdp.mjs'
+import { finishBrowserCheck, startCheckProcess } from '../dev/browserCheck.mjs'
 await mkdir('build', { recursive: true })
 const profile = await mkdtemp(resolve('build/persistence-profile-'))
-const server = spawn(process.execPath, ['dev/serve.mjs'], { env: { ...process.env, PORT: '0' }, windowsHide: true, stdio: ['ignore','pipe','pipe'] })
-let browser, page, other
+let server, browser, page, other
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
 async function waitFor(fn, label) {
   const end = Date.now() + 20000
@@ -20,11 +19,12 @@ const readDrafts = target => target.evaluate(resultText)
 async function ready(target, count) { await target.waitFor(`${panel}?.getElementById('resumeCard')?.innerText.includes('已就绪') && ${panel}.querySelectorAll('.result:not(.skeleton) .greeting').length === ${count}`, 20000) }
 const checks = []
 try {
+  server = await startCheckProcess(process.execPath, ['dev/serve.mjs'], { env: { ...process.env, PORT: '0' }, windowsHide: true, stdio: ['ignore','pipe','pipe'] })
   let logs = ''
   server.stdout.on('data', chunk => { logs += chunk })
   const port = await waitFor(() => logs.match(/mock server: http:\/\/127\.0\.0\.1:(\d+)/)?.[1], 'server')
   const url = `http://127.0.0.1:${port}/dev/mock-zhipin.html`
-  browser = spawn(process.env.JD_BROWSER_PATH || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : 'google-chrome'), ['--headless=new','--no-first-run','--no-default-browser-check','--remote-debugging-port=0',`--user-data-dir=${profile}`,'about:blank'], { windowsHide:true, stdio:'ignore' })
+  browser = await startCheckProcess(process.env.JD_BROWSER_PATH || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : 'google-chrome'), ['--headless=new','--no-first-run','--no-default-browser-check','--remote-debugging-port=0',`--user-data-dir=${profile}`,'about:blank'], { windowsHide:true, stdio:'ignore' })
   const debugPort = await waitFor(async () => (await readFile(resolve(profile,'DevToolsActivePort'),'utf8')).split('\n')[0], 'browser')
   page = await connect(debugPort)
   await page.send('Page.navigate', {url})
@@ -106,7 +106,5 @@ try {
   if(page) await page.screenshot(resolve('build/persistence-failure.png')).catch(()=>{})
   throw error
 } finally {
-  other?.close(); page?.close()
-  if(browser && browser.exitCode===null) browser.kill()
-  if(server.exitCode===null) server.kill()
+  await finishBrowserCheck({ profile, server, browser, pages: [page, other] })
 }

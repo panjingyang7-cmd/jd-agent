@@ -1,20 +1,18 @@
 /** UI regression with fictional inputs and local fixed replies; no real model or user profile. */
-import { spawn } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import { connect } from '../dev/cdp.mjs'
+import { finishBrowserCheck, startCheckProcess } from '../dev/browserCheck.mjs'
 
 await mkdir('build', { recursive: true })
 const profile = await mkdtemp(resolve('build/panel-ui-profile-'))
-const server = spawn(process.execPath, ['dev/serve.mjs'], { env: { ...process.env, PORT: '0' }, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
-let browser, page
+let server, browser, page
 const panel = `(document.getElementById('jd-agent-host')?.shadowRoot?.querySelector('iframe')?.contentDocument)`
 const checks = []
 const withModel = process.env.JD_TEST_MATCH_MODEL === '1'
 const networkLog = resolve(profile, 'network.json')
 const reportPath = `build/panel-ui-${withModel ? 'hybrid-' : ''}check.json`
-await rm(reportPath, { force: true })
 let origin, completed = false
 async function wait(fn, label) {
   const end = Date.now() + 20000
@@ -25,11 +23,13 @@ async function wait(fn, label) {
   throw new Error('Timed out: ' + label)
 }
 try {
+  await rm(reportPath, { force: true })
+  server = await startCheckProcess(process.execPath, ['dev/serve.mjs'], { env: { ...process.env, PORT: '0' }, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
   let logs = ''
   server.stdout.on('data', chunk => { logs += chunk })
   const port = await wait(() => logs.match(/mock server: http:\/\/127\.0\.0\.1:(\d+)/)?.[1], 'server')
   origin = `http://127.0.0.1:${port}`
-  browser = spawn(process.env.JD_BROWSER_PATH || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : 'google-chrome'), ['--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', `--log-net-log=${networkLog}`, '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--window-size=1360,1000', 'about:blank'], { windowsHide: true, stdio: 'ignore' })
+  browser = await startCheckProcess(process.env.JD_BROWSER_PATH || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : 'google-chrome'), ['--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', `--log-net-log=${networkLog}`, '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--window-size=1360,1000', 'about:blank'], { windowsHide: true, stdio: 'ignore' })
   const debugPort = await wait(async () => (await readFile(resolve(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0], 'browser')
   page = await connect(debugPort)
   await page.send('Page.navigate', { url: `${origin}/dev/mock-zhipin.html` })
@@ -299,21 +299,10 @@ try {
   if (page) await page.screenshot(resolve('build/panel-ui-failure.png')).catch(() => {})
   throw error
 } finally {
-  if (browser && browser.exitCode === null && browser.signalCode === null) {
-    const exited = new Promise(resolve => browser.once('exit', resolve))
-    page?.send('Browser.close').catch(() => {})
-    let closeTimer
-    await Promise.race([exited, new Promise(resolve => { closeTimer = setTimeout(resolve, 5000) })])
-    clearTimeout(closeTimer)
-    if (browser.exitCode === null && browser.signalCode === null) {
-      browser.kill()
-      await exited
-    }
-  }
-  page?.close()
-  if (server.exitCode === null) server.kill()
-  try {
-    if (browser && completed) {
+  await finishBrowserCheck({
+    profile, server, browser, pages: [page],
+    afterBrowserExit: async () => {
+      if (!completed) return
       const net = JSON.parse(await readFile(networkLog, 'utf8'))
       const panelRequests = net.events.filter(event => event.type === net.constants.logEventTypes.URL_REQUEST_START_JOB &&
         event.params?.initiator === origin && /^https?:/.test(event.params.url)).map(event => event.params)
@@ -323,10 +312,8 @@ try {
       assert.equal(modelRequests.some(request => request.url.endsWith('/model_quantized.onnx')), withModel)
       assert.ok(modelRequests.every(request => request.method === 'GET' && !request.upload_id && !new URL(request.url).search))
       checks.push('panel-origin traffic was local, and technical-model requests used fixed static GET paths without uploads')
-    }
-  } finally {
-    await rm(networkLog, { force: true })
-  }
+    },
+  })
 }
 await writeFile(reportPath, JSON.stringify({ fictional: true, retrieval: withModel ? 'local BGE-M3 WASM' : 'keyword fallback', generation: 'local fixed replies', checks }, null, 2) + '\n')
 console.log('Panel UI checks passed:', JSON.stringify(checks))

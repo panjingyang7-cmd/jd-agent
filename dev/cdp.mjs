@@ -8,10 +8,15 @@ export async function connectUrl(wsUrl) {
   await new Promise((resolve, reject) => {
     ws.addEventListener('open', resolve, { once: true })
     ws.addEventListener('error', reject, { once: true })
+    ws.addEventListener('close', () => reject(new Error('CDP connection closed')), { once: true })
   })
 
   let id = 0
   const pending = new Map()
+  ws.addEventListener('close', () => {
+    for (const { reject } of pending.values()) reject(new Error('CDP connection closed'))
+    pending.clear()
+  }, { once: true })
 
   ws.addEventListener('message', (event) => {
     const message = JSON.parse(event.data)
@@ -35,10 +40,16 @@ export async function connectUrl(wsUrl) {
   })
 
   function send(method, params = {}) {
+    if (ws.readyState !== WebSocket.OPEN) return Promise.reject(new Error('CDP connection closed'))
     return new Promise((resolve, reject) => {
       const requestId = ++id
       pending.set(requestId, { resolve, reject })
-      ws.send(JSON.stringify({ id: requestId, method, params }))
+      try {
+        ws.send(JSON.stringify({ id: requestId, method, params }))
+      } catch (error) {
+        pending.delete(requestId)
+        reject(error)
+      }
     })
   }
 

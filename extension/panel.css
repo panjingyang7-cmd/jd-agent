@@ -249,3 +249,18 @@ button.primary { height: 44px; background: #007f81; box-shadow: none; border-rad
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+.tech-match { overflow-wrap: anywhere; }
+.tech-match .card-head { margin-bottom: 6px; }
+.tech-match-retry { min-height: 32px; flex-shrink: 0; }
+.tech-match-summary p { margin: 0; }
+.tech-match-summary p:empty { display: none; }
+.tech-match-score { font-size: 16px; font-weight: 700; line-height: 1.4; }
+.tech-match-status, .tech-match-coverage { font-size: 12px; color: var(--sub); }
+.tech-match-gap { font-size: 13px; font-weight: 650; }
+.tech-match-details { margin-top: 8px; border-top: 1px solid var(--line); }
+.tech-match :is(details > summary) { cursor: pointer; padding: 8px 0; min-height: 32px; }
+.tech-match-items h3 { font-size: 13px; margin: 8px 0 2px; }
+.tech-match-items details { border-top: 1px solid var(--line); }
+.tech-match-reason { margin: 4px 0; color: var(--sub); }
+.tech-match-quote { margin: 4px 0 8px; padding: 6px 8px; border-inline-start: 2px solid var(--line); background: var(--layer); white-space: pre-wrap; }

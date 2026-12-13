@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-jd-agent",
-  "version": "1.5.2",
+  "version": "1.8.0",
   "private": false,
   "license": "MIT",
   "author": "panjingyang7-cmd",
@@ -11,7 +11,13 @@
     "directory": "jd-agent"
   },
   "bugs": "https://github.com/panjingyang7-cmd/jd-agent/issues",
-  "keywords": ["dsh-plugin", "deepseek-harness", "resume", "job-description", "boss-zhipin"],
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "resume",
+    "job-description",
+    "boss-zhipin"
+  ],
   "type": "module",
   "description": "Turn a pasted job description plus the candidate's resume into a ready-to-send BOSS Zhipin greeting.",
   "exports": {

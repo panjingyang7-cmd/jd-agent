@@ -262,8 +262,12 @@
       close()
       return
     }
+    if (data.type === 'job-route') {
+      replyJobRoute(data.requestId)
+      return
+    }
     if (data.type === 'extract-page') {
-      extractPage(data.candidateId).then(function (page) {
+      extractPage(data.candidateId, data.expectedJobRouteId).then(function (page) {
         reply({ type: 'page-data', requestId: data.requestId, ok: !!page.jd, page: page, error: page.error })
       }).catch(function (error) {
         var message = error && error.code === 'PAGE_CONTEXT_EXPIRED'
@@ -290,6 +294,19 @@
       /* ignore */
     }
   }
+
+  async function replyJobRoute(requestId) {
+    if (!state.iframe) return
+    try {
+      var route = await import(platform.assetUrl('src/core/jobRoute.js'))
+      reply({ type: 'job-route', requestId: requestId, jobRouteId: route.jobRouteId(window.location.href) })
+    } catch (error) {
+      // Reading a page explicitly can still provide the route when the module becomes available.
+    }
+  }
+
+  if (window.navigation) window.navigation.addEventListener('currententrychange', function () { replyJobRoute() })
+  else window.addEventListener('popstate', function () { replyJobRoute() })
 
   try {
     if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
@@ -340,7 +357,7 @@
 
   // ---------- 读取当前页面的 JD ----------
 
-  async function extractPage(candidateId) {
+  async function extractPage(candidateId, expectedJobRouteId) {
     if (platform.isExtension && !(typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id)) {
       throw Object.assign(new Error('Extension context expired'), { code: 'PAGE_CONTEXT_EXPIRED' })
     }
@@ -351,7 +368,7 @@
       throw Object.assign(new Error('Page reader module unavailable'), { code: 'PAGE_MODULE_LOAD_FAILED' })
     }
     const { extractJobPage } = reader
-    return { ...extractJobPage(document, { candidateId }), isChat: !!findChatEditor() }
+    return { ...extractJobPage(document, { candidateId, expectedJobRouteId }), isChat: !!findChatEditor() }
   }
 
   // ---------- 填入聊天输入框 ----------

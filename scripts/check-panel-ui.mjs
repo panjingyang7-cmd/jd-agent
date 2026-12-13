@@ -230,6 +230,16 @@ try {
   assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递$/)
   checks.push('a clear hard applicant requirement inside the background suspends recommendation and preserves its exact line')
 
+  await writeJd('必备条件：\n必须熟悉 Python。\nJava project experience is not required.')
+  await expectScore(100)
+  assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递$/)
+  assert.doesNotMatch(await page.evaluate(`${match('.tech-match-gap')}.textContent`), /待核对/)
+  await writeJd('任职要求：\n必须熟悉 Python。\nJava project experience is not required unless working on billing.')
+  await expectScore(100)
+  assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /技术匹配度较高$/)
+  assert.equal(await page.evaluate(`${match('.tech-match-gap')}.textContent`), '1 项硬性要求待核对')
+  checks.push('an explicit experience waiver leaves recommendation intact, while a conditional waiver keeps the hard gap')
+
   const redisCache = '本人使用 Redis 缓存预约查询。'
   await writeResume(['## 项目经历', '### 虚构预约项目', '- ' + redisCache].join('\n'))
   for (const clause of ['必须有 Redis 缓存实操或 Redis 生产部署经验。', '必须有 Redis 生产部署经验或 Redis 缓存实操。']) {

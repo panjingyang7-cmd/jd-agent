@@ -32,6 +32,9 @@ const CONTINUATION = /^(?:且|并且|以及|同时|\band\b)\s*/i
 const EXPLICIT_REQUIREMENT = /(?:^|[。！？；，;,])\s*(?:(?:必须|硬性(?:技术)?要求|必备(?:技术)?条件)\s*(?:[:：]|有|具备|掌握|熟悉)|must\s+have\b|required (?:technical )?skills\s*:)/i
 const APPLICANT_HARD_PREFIX = /^(?:(?:(?:候选人|应聘者|申请人)\s*)?(?:必须|务必)\s*(?:有|具备|掌握|熟悉|精通|熟练)|(?:(?:candidates?|applicants?)\s+)?must\s+(?:have|know|be\s+(?:proficient|familiar))\b)/i
 const HARD_SUFFIX = /(?:不可缺|缺一不可|是(?:硬性|必备)要求|为(?:硬性|必备)条件|\b(?:is|are)\s+(?:required|mandatory|a\s+must)(?:\s+for\s+(?:this\s+(?:role|position)|applicants?|candidates?))?)\s*$/i
+const EXPERIENCE_WAIVER = /^(?:不要求|无需)\s*(.+)$|^(.+?)(?:\s*(?:不作(?:为)?硬性要求|不作要求)|\s+(?:(?:is|are)\s+)?not\s+(?:required|mandatory))$|^no\s+(?:prior\s+)?(.+?)\s+(?:(?:is|are)\s+)?required$/i
+const WAIVER_QUALIFIER = /^(?:除非|但|不过|例外|仅限|只限|如果|若|对于|针对|\b(?:unless|except|but|however|provided|if|only|for|this exception)\b)|除外|\bexcepted\b/i
+const BULLET = /^\s*(?:[-*+•]\s*|\d+[.)、]\s*)/
 const EXPERIENCE_PREFIX = /^(?:具备|拥有|有|熟练使用|熟练掌握|熟悉|掌握|精通)\s*/
 const TECHNICAL_SCOPING = /编程|框架|技术(?:能力|技能|经验)|\b(?:programming|frameworks?|technical skills?)\b/i
 const UNLISTED_STACK_EXPERIENCE = /^[a-z][\w.+#/-]*\s*(?:(?:项目|实操|生产|部署|编程)经验|\b(?:programming|production deployment)\s+experience\b)/i
@@ -101,6 +104,23 @@ function parseOption(text, depth) {
     ...(rule?.qualifiers ? { qualifiers: rule.qualifiers.filter(([pattern]) => pattern.test(text)).map(([, aliases]) => aliases) } : {}) }
 }
 
+function isExplicitExperienceWaiver(clause) {
+  const match = EXPERIENCE_WAIVER.exec(clause.replace(/\.$/, '').trim())
+  const subject = (match?.[1] ?? match?.[2] ?? match?.[3] ?? '').trim()
+  if (!PROJECT.test(subject) || [HARD, OPTIONAL, UNSUPPORTED, AND, OR, ANY, KNOWLEDGE].some(pattern => pattern.test(subject))) return false
+  const [technology, extra] = names(subject)
+  if (!technology || extra) return false
+  const remainder = `${subject.slice(0, technology.start)} ${subject.slice(technology.end)}`
+  return /^[\p{L}\s]+$/u.test(remainder.replace(/\bhands-on\b/gi, 'hands on')) &&
+    parseOption(subject, 'project') !== null
+}
+
+function hasNeighboringWaiverQualifier(previous = '', next = '') {
+  const before = previous.normalize('NFKC').replace(BULLET, '')
+  const after = next.normalize('NFKC').replace(BULLET, '')
+  return /(?::|者[。.、,;]?)\s*$/.test(before) || WAIVER_QUALIFIER.test(before) || WAIVER_QUALIFIER.test(after)
+}
+
 function parseExpression(text, section) {
   // Parentheses may enclose one alias or an explicitly grouped choice. More complex text stays unresolved.
   const choices = splitOutside(text, OR)
@@ -151,16 +171,21 @@ export function parseTechnicalRequirements(jd, { truncated = false, limit = MAX_
     .map(line => ({ text: line, section, hard: true, reason: 'hard-in-ignored-section' })))
 
   for (const section of ['requirements', 'preferred', 'duties', 'other']) {
-    for (const source of sections[section]) {
-      const normalized = source.normalize('NFKC').replace(/^\s*(?:[-*+•]\s*|\d+[.)、]\s*)/, '')
+    const lines = sections[section]
+    for (const [index, source] of lines.entries()) {
+      const normalized = source.normalize('NFKC').replace(BULLET, '')
       const hardHeading = section === 'requirements' && hardLines.has(source)
-      const clauses = splitOutside(normalized, /[。；;,，]/)
-      if (!clauses || /(?:[,、或及且]|\b(?:and|or))\s*$/i.test(normalized) || CONTINUATION.test(normalized) || clauses.slice(1).some(part => /^(?:或|or\b)/i.test(part))) {
+      const parts = splitOutside(normalized, /[。；;,，]/)
+      if (!parts || /(?:[,、或及且]|\b(?:and|or))\s*$/i.test(normalized) || CONTINUATION.test(normalized) || parts.slice(1).some(part => /^(?:或|or\b)/i.test(part))) {
         unresolved.push({ text: source, section, hard: hardHeading || HARD.test(normalized), reason: 'unclear-grouping' })
         continue
       }
+      const clauses = parts.filter(Boolean)
+      // A neighboring qualifier may limit the waiver to a subset of applicants.
+      if (clauses.length === 1 && isExplicitExperienceWaiver(clauses[0]) &&
+          !hasNeighboringWaiverQualifier(lines[index - 1], lines[index + 1])) continue
       let previousHard = false
-      for (const part of clauses.filter(Boolean)) {
+      for (const part of clauses) {
         const continuation = CONTINUATION.test(part)
         const clause = part.replace(CONTINUATION, '')
         if (NONTECHNICAL.test(clause) && !HARD.test(clause) && !/(?:且|或|并且|\band\b|\bor\b)/i.test(clause) && names(clause).length === 0) continue
@@ -190,7 +215,7 @@ export function parseTechnicalRequirements(jd, { truncated = false, limit = MAX_
             continue
           }
           const depthLabel = { production: '生产环境', project: '项目实操', knowledge: '技能' }
-          const queryText = clauses.filter(Boolean).length === 1 && groups.length === 1 ? source
+          const queryText = clauses.length === 1 && groups.length === 1 ? source
             : alternatives.map(item => [item.terms[0], depthLabel[item.depth], item.actions?.[0], ...((item.qualifiers || []).map(group => group[0]))].filter(Boolean).join(' ')).join(' / ')
           records.set(key, { id: `technical-${records.size + 1}`, text: source, sources: [source], queryText,
             section: kind, hard: hard && kind === 'requirements', alternatives })

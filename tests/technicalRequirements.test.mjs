@@ -155,6 +155,60 @@ test('explicit technical requirements inside background or benefits still suspen
   }
 })
 
+test('explicit single-tech experience waivers leave coverage and recommendation intact', () => {
+  const facts = extractEngineeringFacts('## 技能\n熟悉 Python。', { includeProvenance: true })
+  const score = parsed => assessTechnicalMatch({ ...parsed,
+    candidates: new Map(parsed.requirements.map(item => [item.id, facts])), resumeAvailable: true, retrieval: 'hybrid' })
+  for (const waiver of [
+    'Java project experience is not required.',
+    'No Java project experience required.',
+    'No prior Java project experience is required.',
+    'Java project experience not required.',
+    'No Node.js hands-on project experience required.',
+    '不要求 Java 项目经验。',
+    'Java 项目经验不作硬性要求。',
+    '无需具备 Java 项目经验。',
+  ]) {
+    for (const heading of ['任职要求', '必备条件']) {
+      const parsed = parseTechnicalRequirements(`${heading}：\n必须熟悉 Python。\n${waiver}`)
+      assert.deepEqual(parsed.requirements.map(item => [terms(item), item.hard]), [[['Python'], true]], waiver)
+      assert.deepEqual(parsed.unresolved, [], waiver)
+      const result = score(parsed)
+      assert.equal(result.score, 100, waiver)
+      assert.equal(result.recommend, true, waiver)
+      assert.deepEqual(result.hardGaps, [], waiver)
+    }
+  }
+  for (const clause of [
+    'Java project experience is not required unless working on billing.',
+    'Java project experience is not required, except for billing.',
+    'Java project experience is not required.\nExcept for preferred applicants.',
+    'Java project experience is not required.\n- Except for preferred applicants.',
+    '本科学历者，无需 Java 项目经验。',
+    '本科学历者\n无需 Java 项目经验。',
+    '本科学历者：\n无需 Java 项目经验。',
+    '无需 Java 项目经验。\n本科学历者除外。',
+    'Degree holders only, Java project experience is not required.',
+    'Degree holders only:\nJava project experience is not required.',
+    'Java project experience is not required.\nDegree holders excepted.',
+    'No Java project experience. Familiarity required.',
+    'No Java project experience: familiarity required.',
+    '无需 Java 项目经验：熟悉。',
+    '不要求 Java 项目经验，但必须掌握 Go。',
+    'Java project experience is not required，且熟悉 Go。',
+    '不要求 Java 项目经验的工具使用，且必须掌握 Go。',
+    'Must not use Java.',
+  ]) {
+    const parsed = parse(`必须熟悉 Python。\n${clause}`)
+    const result = score(parsed)
+    assert.equal(result.recommend, false, clause)
+    assert.ok(parsed.unresolved.some(item => clause.split('\n').includes(item.text) && (item.hard || item.section === 'requirements')), clause)
+  }
+  const separateRequirement = score(parse('必须熟悉 Python。\n必须熟悉 Java。\nJava project experience is not required.'))
+  assert.equal(separateRequirement.recommend, false)
+  assert.deepEqual(separateRequirement.hardGaps.map(item => item.text), ['必须熟悉 Java。'])
+})
+
 test('cut and previously truncated scope never allows a high match to recommend', () => {
   const partial = parse('熟悉 Java。\n必须具备 Go 项目经验。', { limit: 19 })
   assert.equal(partial.truncated, true)

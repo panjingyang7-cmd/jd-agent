@@ -1,6 +1,6 @@
 # DSH 分发与社区市场提交
 
-DSH 包为 `dsh-plugin-jd-agent@1.5.1`，位于仓库 `jd-agent/`，采用 Git 来源分发，未发布 npm。
+DSH 源码和 Git 发布版本为 `dsh-plugin-jd-agent@1.8.0`，位于仓库 `jd-agent/`。项目发现索引已固定到 v1.8.0 的公开提交。npm 已有 1.5.1，1.8.0 的发布请求已接受，公开可见性以 npm 注册表为准。
 
 ## 项目维护的发现索引
 
@@ -16,7 +16,7 @@ https://raw.githubusercontent.com/panjingyang7-cmd/jd-agent/main/docs/dsh/index.
 
 [dsh-market 网站](https://dshmarket.com/)使用 awesome-dsh-plugin 社区目录，提交入口为 [awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)。按其[贡献指南](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md)，新增一个 YAML 文件，通过 PR 审核；合并前不属于已收录。
 
-2026-12-10 已通过浏览器登录账号 `fatpigshi` 提交 [PR #22251](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/22251)。提交只新增下面的一份六行 YAML；审核与检查结果以 PR 页面为准。已提交不表示已合并、被市场索引或获得推荐。
+2026-12-10 已通过浏览器登录账号 `fatpigshi` 提交 [PR #22251](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/22251)。提交只新增下面的一份六行 YAML；审核与检查结果以 PR 页面为准。该 PR 已于北京时间 2026-12-11 00:29 合并。社区目录页面已可访问；DSH 公共 npm 索引的同步状态单独核对。
 
 本目录的 [`panjingyang7-cmd__jd-agent--jd-agent.yml`](panjingyang7-cmd__jd-agent--jd-agent.yml) 是已准备的条目，目标路径为：
 

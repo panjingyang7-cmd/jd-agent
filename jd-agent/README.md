@@ -6,7 +6,7 @@
 
 ## 安装与版本
 
-DSH 插件包：`dsh-plugin-jd-agent`，版本 **1.8.0**，MIT。源码位于仓库的 `jd-agent/` 子目录；仓库根目录是浏览器扩展工作区，不能作为 DSH 插件直接安装。当前采用 Git 来源分发，尚未发布 npm 包。
+DSH 插件包：`dsh-plugin-jd-agent`，版本 **1.8.0**，MIT。源码位于仓库的 `jd-agent/` 子目录；仓库根目录是浏览器扩展工作区，不能作为 DSH 插件直接安装。可通过 Git 来源安装此版本。npm 已有公开版本，最新版本以 npm 注册表为准。
 
 在支持自定义索引的 DSH 中，启用「Custom plugin indexes / 自定义插件索引」，进入「发现」，添加：
 

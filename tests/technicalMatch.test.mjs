@@ -258,6 +258,11 @@ test('forward-looking production wording without a date leaves a hard gap', () =
 test('a weekday with an explicit future action leaves a production gap', () => {
   const { requirements: [redis] } = parseTechnicalRequirements('任职要求：\n必须有 Redis 生产部署经验。')
   for (const quote of [
+    '本人将在周五完成 Redis 部署。',
+    '本人将于星期五完成 Redis 的生产部署。',
+    '本人周五将完成 Redis 部署到生产环境的工作。',
+    '本人将在周五完成 Redis 部署验收并核对告警。',
+    '本人已把 PostgreSQL 部署到生产环境后将在周五完成 Redis 部署。',
     '本人将在周五把 Redis 部署到生产环境。',
     '本人将在周五，把 Redis 部署到生产环境。',
     '本人将于星期五在生产环境部署 Redis。',
@@ -279,6 +284,13 @@ test('a weekday with an explicit future action leaves a production gap', () => {
     assert.equal(result.hardGaps[0].evidence[0].quote, quote)
   }
   for (const quote of [
+    '本人周五完成 Redis 部署后，已在生产环境部署 Redis 副本。',
+    '本人将在周五完成部署的 Redis 实例重新部署到生产环境。',
+    '本人将在周五完成部署验收的 Redis 集群重新部署到生产环境。',
+    '本人将在周五完成部署后接手的 Redis 集群重新部署到生产环境。',
+    '本人将在周五完成验收的 Redis 实例部署到生产环境。',
+    '本人周五将完成验收的 Redis 集群部署到生产环境。',
+    '本人已把 Redis 部署到生产环境后将在周五完成 PostgreSQL 部署。',
     '本人在周五把 Redis 部署到生产环境。',
     '本人上星期五将 Redis 部署到生产环境。',
     '本人周五将 Redis 部署到生产环境。',

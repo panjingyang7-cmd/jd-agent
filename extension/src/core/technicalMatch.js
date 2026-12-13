@@ -33,8 +33,9 @@ const FUTURE_WITH_DISPOSAL = String.raw`(?:会\s*)?(?:(?:正式|亲自)\s*)*把(
 const UNDATED_DEPLOYMENT_PLAN = String.raw`将\s*(?:${FUTURE_WITH_DISPOSAL}|会\s*(?:把|将|部署|上线|发布)|(?:会\s*)?(?:${FORMAL_PRODUCTION_LOCATION}|${IN_PRODUCTION})(?:把|将|(?:部署|上线|发布)(?!过的|${DEPLOYED_OBJECT})))`
 // A weekday alone can describe when completed work happened. Require an explicit future action.
 const WEEKDAY = String.raw`(?:本|这|下)?(?:周|星期|礼拜)\s*[一二三四五六日天1-7](?!\d)(?:\s*(?:早上|上午|中午|下午|傍晚|晚上|夜间|早|晚))?`
-const WEEKDAY_ACTION = String.raw`(?:(?:正式|亲自)\s*)*(?:${IN_PRODUCTION})?(?:把(?!守|握|持|控|关)|将|(?:部署|上线|发布)(?!过的|完成的|${DEPLOYED_OBJECT}|(?:一段时间)?${RELATIVE_DEPLOYED_OBJECT}))`
-const WEEKDAY_PLAN = String.raw`(?:(?:将(?:会)?|会)\s*(?:在|于)\s*${WEEKDAY}|(?:在|于)?\s*${WEEKDAY}\s*(?:(?:将\s*)?会|将\s*(?=把)))\s*(?:${WEEKDAY_ACTION}|$)`
+const COMPLETE_DEPLOYMENT = String.raw`完成(?!了|过)\s*[^。；，,的后并且将把]{0,48}?(?:的\s*)?(?:生产(?:环境)?\s*)?(?:部署|上线|发布)(?!\s*的|[^。；，,的并且把将]{0,24}${RELATIVE_DEPLOYED_OBJECT})`
+const WEEKDAY_ACTION = String.raw`(?:(?:正式|亲自)\s*)*(?:${IN_PRODUCTION})?(?:把(?!守|握|持|控|关)|将|${COMPLETE_DEPLOYMENT}|(?:部署|上线|发布)(?!过的|完成的|${DEPLOYED_OBJECT}|(?:一段时间)?${RELATIVE_DEPLOYED_OBJECT}))`
+const WEEKDAY_PLAN = String.raw`(?:(?:将(?:会)?|会)\s*(?:在|于)\s*${WEEKDAY}|(?:在|于)?\s*${WEEKDAY}\s*(?:(?:将\s*)?会|将\s*(?=把|${COMPLETE_DEPLOYMENT})))\s*(?:${WEEKDAY_ACTION}|$)`
 const PLAN_START = String.raw`(?:${UNDATED_DEPLOYMENT_PLAN}|${WEEKDAY_PLAN}|(?:将|会)\s*(?:(?:于|在)\s*)?${SCHEDULED_TIME}|${SCHEDULED_TIME}\s*(?:将|会)|${PENDING_CHECKPOINT}|${INTENT_PREFIX}${PLANNED_CHECKPOINT})`
 // Future dates and checkpoints can describe the deployed object instead of the deployment.
 const PLANNED_CLAUSE = new RegExp(String.raw`^(?:(?:${CHINESE_CONTINUATION.source})\s*)?(?:(?:${CHINESE_PERSONAL_SUBJECT.source})\s*)?${PLAN_START}`)

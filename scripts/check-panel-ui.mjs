@@ -195,6 +195,7 @@ try {
     '本人将把 PostgreSQL 部署到生产环境。',
     '本人将正式在生产环境部署 PostgreSQL。',
     '本人将在周五把 PostgreSQL 部署到生产环境。',
+    '本人将在周五完成 PostgreSQL 部署。',
   ]) {
     await writeResume(appointment + deploymentPlan)
     await page.waitFor(`${match('.tech-match-items')}.textContent.includes(${JSON.stringify(deploymentPlan)})`, 35000)

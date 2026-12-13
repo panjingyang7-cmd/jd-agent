@@ -26,12 +26,9 @@
       "versions": [
         {
           "version": "1.8.0",
-          "publishTimestamp": 1797167639,
+          "publishTimestamp": 1797168001,
           "source": {
-            "type": "git",
-            "url": "https://github.com/panjingyang7-cmd/jd-agent",
-            "commit": "5c752b938be7f024d0f501652213bcfcc66a3710",
-            "path": "jd-agent"
+            "type": "npm"
           }
         },
         {

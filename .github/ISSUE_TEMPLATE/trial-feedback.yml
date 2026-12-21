@@ -1,19 +1,19 @@
-name: 试用反馈 / First-use feedback
-description: 告诉我们你在哪一步卡住、结果需要改什么。请勿提供个人数据。
-title: "[试用反馈] "
+name: 使用体验 / Experience feedback
+description: 分享浏览器扩展或 DSH 插件的使用体验。
+title: "[使用体验] "
 body:
   - type: markdown
     attributes:
-      value: "请不要上传真实简历、Key、联系方式或私人聊天记录。所有问题可只描述现象。"
+      value: "此 Issue 公开可见。请勿提交真实简历、私人聊天、联系方式、API Key 或包含个人信息的截图。"
   - type: input
     id: browser
     attributes:
-      label: 浏览器与扩展版本
-      placeholder: Chrome / Edge 版本，JD Agent 版本
+      label: 使用端与版本（可选）
+      placeholder: Chrome / Edge 扩展或 DSH 插件，以及 JD Agent 版本
   - type: dropdown
     id: step
     attributes:
-      label: 最主要的问题在哪一步？
+      label: 想反馈哪个环节？
       options:
         - 下载与安装
         - 配置模型
@@ -21,14 +21,14 @@ body:
         - 输入或读取 JD
         - 生成与等待
         - 结果质量与修改
-        - 没有卡住
+        - 其他
     validations:
       required: true
   - type: textarea
     id: detail
     attributes:
-      label: 发生了什么？你希望怎样？
-      description: 可说明生成内容改了哪些地方，请用虚构或脱敏文本。
+      label: 使用体验
+      description: 描述顺手的地方、遇到的困难或希望改善的地方。举例时请用虚构或脱敏文本。
     validations:
       required: true
   - type: dropdown

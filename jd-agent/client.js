@@ -13,6 +13,7 @@ window.__ModuleLoader__.load({
       zh: {
         title: 'JD Agent',
         subtitle: '贴 JD，出可直接发送的 BOSS 直聘打招呼',
+        feedback: '反馈与建议',
         jdLabel: '招聘 JD',
         jdPlaceholder: '把招聘软件上的 JD 全文粘贴到这里…',
         styleLabel: '风格',
@@ -48,6 +49,7 @@ window.__ModuleLoader__.load({
       en: {
         title: 'JD Agent',
         subtitle: 'Paste a JD, get a ready-to-send BOSS Zhipin greeting',
+        feedback: 'Feedback and suggestions',
         jdLabel: 'Job description',
         jdPlaceholder: 'Paste the full JD here…',
         styleLabel: 'Style',
@@ -481,7 +483,19 @@ window.__ModuleLoader__.load({
       }, [
         h('div', { key: 'head' }, [
           h('div', { key: 'title', style: { fontSize: 15, fontWeight: 600 } }, t('title')),
-          h('div', { key: 'sub', style: { fontSize: 12, color: c.sub, marginTop: 4 } }, t('subtitle')),
+          h('div', {
+            key: 'sub',
+            style: { display: 'flex', flexWrap: 'wrap', columnGap: 12, fontSize: 12, color: c.sub, marginTop: 4 },
+          }, [
+            h('span', { key: 'subtitle' }, t('subtitle')),
+            h('a', {
+              key: 'feedback',
+              href: 'https://github.com/panjingyang7-cmd/jd-agent/issues/new/choose',
+              target: '_blank',
+              rel: 'noopener noreferrer',
+              style: { color: c.text, textDecoration: 'underline' },
+            }, t('feedback')),
+          ]),
         ]),
         h('div', {
           key: 'jd',

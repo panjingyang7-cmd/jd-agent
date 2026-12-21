@@ -25,4 +25,4 @@
 - 为当前真实可用的模型提交一次脱敏兼容性记录，注明日期、模型 ID、文本或视觉测试。
 - 补充一组评测案例，说明哪些经历有依据、哪些不能声称会。
 
-先阅读 [迭代与发布流程](PUBLISHING.md)、[维护者导读](docs/ARCHITECTURE.md) 和 [评测方案](docs/EVALUATION.md)。首次体验反馈可用仓库的「试用反馈」模板。
+先阅读 [迭代与发布流程](PUBLISHING.md)、[维护者导读](docs/ARCHITECTURE.md) 和 [评测方案](docs/EVALUATION.md)。使用体验可通过仓库的「使用体验」模板提交。

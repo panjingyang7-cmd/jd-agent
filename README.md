@@ -98,7 +98,7 @@ Node.js 22+、Python 3.10+。无需安装 npm 依赖。开发模拟环境与真�
 
 [实现导读](docs/ARCHITECTURE.md) · [迭代与发布](PUBLISHING.md) · [贡献指南](CONTRIBUTING.md) · [版本记录](CHANGELOG.md)
 
-欢迎反馈读错的职位、遗漏的优势、夸大的角色，以及你实际修改过的句子。提交前请移除个人信息和 Key。如果这套流程适合你的求职习惯，欢迎 Star，也欢迎用实际问题推动它变得更好。
+浏览器扩展和 DSH 插件均可通过「反馈与建议」提交使用体验、Bug 或功能需求。也可以在社区交流使用经验和提问。帖子公开可见，请在提交前移除个人信息和 API Key。[提交反馈](https://github.com/panjingyang7-cmd/jd-agent/issues/new/choose) · [社区讨论](https://github.com/panjingyang7-cmd/jd-agent/discussions)
 
 ## 许可证
 

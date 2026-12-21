@@ -73,6 +73,6 @@ Node.js 22+, Python 3.10+, no npm dependencies. Real captures and development fi
 
 Near-term priorities are factual matching and writing accuracy, followed by measured cost reductions under the same quality requirements, then additional features. The [roadmap and acceptance criteria (Chinese)](docs/ROADMAP.md) describe planned work, not capabilities already shipped.
 
-Report missed facts, misread jobs and inflated claims with identifying information removed. If this workflow is useful to you, a star helps others discover it.
+Use **Feedback and suggestions** in the browser extension or DSH plugin to share your experience, report a bug, or request a feature. Posts are public, so remove personal information and API keys before submitting. [Submit feedback](https://github.com/panjingyang7-cmd/jd-agent/issues/new/choose) · [Community discussions](https://github.com/panjingyang7-cmd/jd-agent/discussions)
 
 [MIT](LICENSE); bundled PDF.js retains its Apache-2.0 license. Not affiliated with BOSS Zhipin.

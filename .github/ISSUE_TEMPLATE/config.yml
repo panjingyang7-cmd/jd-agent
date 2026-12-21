@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 社区讨论 / GitHub Discussions
+    url: https://github.com/panjingyang7-cmd/jd-agent/discussions
+    about: 交流使用经验、提问或讨论还在构思中的建议。讨论公开可见，请勿发布个人信息。

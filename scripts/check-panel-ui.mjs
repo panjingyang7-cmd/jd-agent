@@ -61,6 +61,23 @@ try {
     assert.ok(layout.actionVisible && layout.actionBelowScroll && layout.tabs && layout.fabHidden, JSON.stringify(layout))
   }
   checks.push('320px, 404px and desktop viewports retain navigation, a visible primary action and no horizontal overflow or covering launcher')
+  const feedback = `${panel}.getElementById('feedbackLink')`
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
+  const feedbackAttributes = await page.evaluate(`(() => {
+    const link = ${feedback}, d = link.ownerDocument, r = link.getBoundingClientRect();
+    link.focus();
+    return { text: link.textContent, href: link.href, target: link.target, rel: link.rel,
+      reachable: d.activeElement === link && r.width > 0 && r.right <= d.defaultView.innerWidth };
+  })()`)
+  assert.deepEqual(feedbackAttributes, {
+    text: '反馈与建议',
+    href: 'https://github.com/panjingyang7-cmd/jd-agent/issues/new/choose',
+    target: '_blank',
+    rel: 'noopener noreferrer',
+    reachable: true,
+  })
+  await page.evaluate(`${feedback}.blur()`)
+  checks.push('feedback is keyboard-focusable at 320px and opens a fixed GitHub URL without a referrer or opener')
   await page.send('Emulation.setDeviceMetricsOverride', { width: 1360, height: 1000, deviceScaleFactor: 1, mobile: false })
   await page.waitFor(`${panel}.getElementById('toast').classList.contains('hidden')`)
   await page.evaluate(`${panel}.getElementById('viewMain').scrollTop=0`)

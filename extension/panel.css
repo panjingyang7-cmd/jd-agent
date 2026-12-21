@@ -12,7 +12,8 @@ button { cursor: pointer; }
 .brand-text { display: flex; flex-direction: column; line-height: 1.2; }
 .brand-text strong { font-size: 14px; font-weight: 650; letter-spacing: 0.2px; }
 .brand-text span { font-size: 10.5px; color: var(--sub); margin-top: 2px; }
-.header-actions { display: flex; gap: 2px; }
+.header-actions { display: flex; align-items: center; gap: 2px; }
+.feedback-link { display: inline-flex; align-items: center; min-height: 32px; padding: 0 8px; color: #006f70; font-size: 12px; white-space: nowrap; }
 .icon-btn { width: 30px; height: 30px; border: 0px; border-radius: 8px; background: transparent; color: var(--sub); display: grid; place-items: center; transition: background 0.15s, color 0.15s; }
 .icon-btn svg { width: 17px; height: 17px; }
 .icon-btn:hover { background: var(--layer-2); color: var(--text); }

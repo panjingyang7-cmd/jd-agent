@@ -1,6 +1,6 @@
 # DSH 分发与社区市场提交
 
-DSH 源码和 Git 发布版本为 `dsh-plugin-jd-agent@1.8.0`，位于仓库 `jd-agent/`。项目发现索引已固定到 v1.8.0 的公开提交。npm 的 1.8.0 已于北京时间 2026-12-13 21:20 公开，注册表校验值与发布包一致。公共市场索引按上游构建更新，不能据 npm 发布成功推定市场已同步。
+DSH 最新 Git 发布版本为 `dsh-plugin-jd-agent@1.9.0`，位于仓库 `jd-agent/`。项目发现索引固定到 v1.9.0 的发布提交，GitHub Release 提供插件包下载。npm 注册表当前公开版本为 1.8.0。公共市场索引按上游构建更新。[v1.9.0 发布页](https://github.com/panjingyang7-cmd/jd-agent/releases/tag/v1.9.0)
 
 ## 项目维护的发现索引
 

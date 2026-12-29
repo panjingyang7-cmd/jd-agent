@@ -6,9 +6,9 @@
 
 **JD Agent 把这些步骤连接在 BOSS 直聘页面里：复用简历，读取当前岗位，选择原文依据，生成可核对的草稿，由你决定发送。**
 
-[下载 Chrome / Edge 扩展 ZIP](https://github.com/panjingyang7-cmd/jd-agent/releases/latest/download/jd-agent-extension-1.11.0.zip) · [安装指南](docs/INSTALL.md) · [版本发布页](https://github.com/panjingyang7-cmd/jd-agent/releases/latest) · [English](README.en.md)
+[下载 Chrome / Edge 扩展 ZIP](https://github.com/panjingyang7-cmd/jd-agent/releases/latest/download/jd-agent-extension-1.12.0.zip) · [安装指南](docs/INSTALL.md) · [版本发布页](https://github.com/panjingyang7-cmd/jd-agent/releases/latest) · [English](README.en.md)
 
-**JD 与简历匹配度评分。** 上传简历并读取或粘贴岗位描述，打开「岗位匹配」并点击「分析岗位匹配」，即可查看职责、任职要求的百分制证据覆盖度、逐项缺口和简历原文。分析使用你配置的模型。同页的「试用示例」可体验无需 API 的技术核对。
+**JD 与简历匹配报告。** 在「岗位匹配」查看明确门槛、核心职责、可迁移经验和投递建议。每项可回看 JD 原句和候选简历证据。分析先在本机检索，需要时只把待确认项及候选片段交给你配置的模型复核。
 
 Chrome / Edge 116+ · 可本地核对岗位 · 无需部署后端 · MIT 开源
 

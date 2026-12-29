@@ -141,7 +141,7 @@ try {
   await route('a')
   await fixture(box('a', '虚构 Python 岗位', job('Python')))
   await read()
-  await page.waitFor(`${match('.tech-match-score')}.textContent.includes('100 分') && ${match('.tech-match-score')}.textContent.includes('推荐投递')`)
+  await page.waitFor(`${match('.tech-match-score')}.textContent.includes('100 分') && ${match('.tech-match-score')}.textContent.includes('技术证据充分')`)
   const mode = withModel ? 'BGE-M3 稀疏 + 稠密' : '关键词核对'
   assert.ok(await page.evaluate(`${match('.tech-match-status')}.textContent.includes(${JSON.stringify(mode)})`))
 
@@ -163,7 +163,7 @@ try {
   await read()
   assert.match(await page.evaluate(`${panel}.getElementById('toast').textContent`), /页面没有响应/)
   assert.ok(await page.evaluate(`${panel}.getElementById('jdInput').value.includes('虚构 Python 岗位')`))
-  await page.waitFor(`${match('.tech-match-status')}.textContent.includes('上次读取失败') || ${match('.tech-match-score')}.textContent.includes('推荐投递')`)
+  await page.waitFor(`${match('.tech-match-status')}.textContent.includes('上次读取失败') || ${match('.tech-match-score')}.textContent.includes('技术证据充分')`)
   assert.match(await page.evaluate(`${match('.tech-match-status')}.textContent`), /上次读取失败/)
   assert.equal(await page.evaluate(`${match('.tech-match-score')}.textContent`), '')
 
@@ -178,16 +178,16 @@ try {
     input.value = '任职要求：必须熟悉 Python。'
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })()`)
-  await page.waitFor(`${match('.tech-match-score')}.textContent.includes('推荐投递')`)
+  await page.waitFor(`${match('.tech-match-score')}.textContent.includes('技术证据充分')`)
   assert.equal(await page.evaluate(`${panel}.getElementById('jdInput').value`), '任职要求：必须熟悉 Python。')
   assert.doesNotMatch(await page.evaluate(`${panel}.getElementById('toast').textContent`), /页面没有响应/)
   await read()
   assert.match(await page.evaluate(`${panel}.getElementById('toast').textContent`), /页面没有响应/)
-  await page.waitFor(`${match('.tech-match-score')}.textContent.includes('推荐投递')`)
+  await page.waitFor(`${match('.tech-match-score')}.textContent.includes('技术证据充分')`)
   await page.evaluate(`${panel}.defaultView.restorePageReads()`)
   await fixture(box('a', '复核后的虚构 Python 岗位', job('Python')))
   await read()
-  await page.waitFor(`${match('.tech-match-score')}.textContent.includes('推荐投递')`)
+  await page.waitFor(`${match('.tech-match-score')}.textContent.includes('技术证据充分')`)
   checks.push('a failed reread of the same job hides recommendations across refresh and keeps manual edits or a successful reread usable')
 
   const priorCandidate = (await extract()).candidateId
@@ -223,10 +223,10 @@ try {
   assert.equal(await page.evaluate(`${match('.tech-match-score')}.textContent`), '')
   assert.ok(await page.evaluate(`${panel}.getElementById('jdInput').value.includes('虚构 Rust 岗位')`))
   await page.evaluate(`(() => { const input=${panel}.getElementById('jdInput'); input.value=${JSON.stringify('任职要求：\n必须熟悉 Python。')}; input.dispatchEvent(new Event('input',{bubbles:true})); })()`)
-  await page.waitFor(`${match('.tech-match-score')}.textContent.includes('推荐投递')`)
+  await page.waitFor(`${match('.tech-match-score')}.textContent.includes('技术证据充分')`)
   await route('a')
   await page.evaluate('new Promise(resolve => setTimeout(resolve, 200))')
-  assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递/)
+  assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /技术证据充分/)
   checks.push('a new page route invalidates restored page evidence while preserving a deliberately edited JD')
   await route('')
   await fixture(box('current', '清洁后端职位', duties))

@@ -256,7 +256,7 @@ try {
   assert.equal(await page.evaluate(`${match('.tech-match-score')}.textContent`), '80 分')
   await writeResume(skills + '\n## 项目经历\n### 虚构预约服务\n项目角色：\n参与\n- 使用\nJava 实现预约接口。')
   await expectScore(100)
-  assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递$/)
+  assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /技术证据充分$/)
   await page.evaluate(`${match('.tech-match-details')}.open=true; ${match('.tech-match-items')}.querySelector('details[open]')?.removeAttribute('open'); [...${match('.tech-match-items')}.querySelectorAll('details')].find(item=>item.querySelector('summary').textContent.includes('Java')).open=true;`)
   const quotes = await page.evaluate(`${match('.tech-match-items')}.innerText`)
   assert.match(quotes, /虚构预约服务/)
@@ -275,7 +275,7 @@ try {
   checks.push('copied checklist contains criterion status without resume excerpts and is invalidated when the JD changes')
   await expectScore(100)
   assert.ok(await page.evaluate(`${match('.tech-match-status')}.textContent.includes('仅核对可确认范围')`))
-  assert.doesNotMatch(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递/)
+  assert.doesNotMatch(await page.evaluate(`${match('.tech-match-score')}.textContent`), /技术证据充分/)
   const otherSkills = skills.replace('、PostgreSQL', '')
   const appointment = otherSkills + '\n## 项目经历\n### 虚构预约服务\n- '
   const sequenced = '本人使用 PostgreSQL 实现预约接口后将 Redis 部署到生产环境。'
@@ -289,7 +289,7 @@ try {
   assert.ok(await page.evaluate(`${match('.tech-match-items')}.textContent.includes(${JSON.stringify(sequenced)})`))
   await writeResume(appointment + '本人将 PostgreSQL 部署到生产环境。')
   await expectScore(100)
-  assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递$/)
+  assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /技术证据充分$/)
   checks.push('separate deployment of another stack leaves a hard PostgreSQL gap at 95, with the quote intact and a positive production control')
 
   for (const deploymentPlan of [
@@ -321,7 +321,7 @@ try {
   assert.equal(await page.evaluate(`${match('.tech-match-gap')}.textContent`), '1 项硬性要求待核对')
   await writeResume(appointment + '本人在生产环境部署 PostgreSQL 并核对了在生产环境部署 PostgreSQL 的操作手册。')
   await expectScore(100)
-  assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递$/)
+  assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /技术证据充分$/)
   checks.push('a deployment guide leaves a hard gap at 95 and actual deployment with guide review still supports recommendation')
 
   const buriedRequirement = '虚构公司。必须精通 Java。'
@@ -333,12 +333,12 @@ try {
   assert.ok(await page.evaluate(`${match('.tech-match-items')}.textContent.includes(${JSON.stringify(buriedRequirement)})`))
   await writeJd('公司简介：虚构公司。公司产品必须支持 Java。\n任职要求：必须熟悉 Python。')
   await expectScore(100)
-  assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递$/)
+  assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /技术证据充分$/)
   checks.push('a clear hard applicant requirement inside the background suspends recommendation and preserves its exact line')
 
   await writeJd('必备条件：\n必须熟悉 Python。\nJava project experience is not required.')
   await expectScore(100)
-  assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递$/)
+  assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /技术证据充分$/)
   assert.doesNotMatch(await page.evaluate(`${match('.tech-match-gap')}.textContent`), /待核对/)
   await writeJd('任职要求：\n必须熟悉 Python。\nJava project experience is not required unless working on billing.')
   await expectScore(100)
@@ -351,7 +351,7 @@ try {
   for (const clause of ['必须有 Redis 缓存实操或 Redis 生产部署经验。', '必须有 Redis 生产部署经验或 Redis 缓存实操。']) {
     await writeJd('任职要求：\n' + clause)
     await expectScore(100)
-    assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递$/)
+    assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /技术证据充分$/)
     assert.match(await page.evaluate(`${match('.tech-match-coverage')}.textContent`), /已满足 1 项/)
     assert.ok(await page.evaluate(`${match('.tech-match-items')}.textContent.includes(${JSON.stringify(redisCache)})`))
   }
@@ -363,10 +363,10 @@ try {
     await writeResume(project)
     await expectScore(0)
     assert.equal(await page.evaluate(`${match('.tech-match-gap')}.textContent`), '1 项硬性要求待核对')
-    assert.doesNotMatch(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递/)
+    assert.doesNotMatch(await page.evaluate(`${match('.tech-match-score')}.textContent`), /技术证据充分/)
     await writeResume(`${project}\n- ${redisCache}`)
     await expectScore(100)
-    assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递$/)
+    assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /技术证据充分$/)
     assert.ok(await page.evaluate(`${match('.tech-match-items')}.textContent.includes(${JSON.stringify(redisCache)})`))
   }
   checks.push('OR candidates retain actual Redis caching alongside deployment plans in either order')
@@ -379,14 +379,14 @@ try {
     for (const heading of ['加分项：', '任职要求：']) {
       await writeJd([heading, ...bonus, '任职要求：', '必须熟悉 Python。'].join('\n'))
       await expectScore(100)
-      assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递$/, heading)
+      assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /技术证据充分$/, heading)
       assert.match(await page.evaluate(`${match('.tech-match-status')}.textContent`), /部分加分项超出本地模型上限/)
       assert.ok(await page.evaluate(`${match('.tech-match-items')}.textContent.includes('这项要求超出本次可核对范围')`))
     }
     const longCriterion = '熟悉 '.repeat(300) + 'PostgreSQL。'
     await writeJd(['任职要求：', '必须熟悉 Python。', '加分项：', longCriterion].join('\n'))
     await expectScore(100)
-    assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递$/)
+    assert.match(await page.evaluate(`${match('.tech-match-score')}.textContent`), /技术证据充分$/)
     assert.match(await page.evaluate(`${match('.tech-match-status')}.textContent`), /部分加分项超出本地模型上限/)
     await writeResume(skills)
     await writeJd(['任职要求：', ...['Python', 'FastAPI', 'Redis', 'Docker', 'Git'].map(name => `熟悉 ${name}。`), '必须' + longCriterion].join('\n'))
@@ -417,24 +417,27 @@ try {
     d.getElementById('setModel').value='mock-model'; })()`)
   await click('btnSaveSettings')
   await page.waitFor(`${panel}.getElementById('viewSettings').classList.contains('hidden')`)
-  await writeResume('熟悉 SQL。\n协助维护数据看板。')
+  await writeResume('熟悉 SQL。\n协助维护数据看板。\n参加管理培训。\n阅读开源项目文档。')
   await writeJd('岗位职责：\n搭建数据看板。\n任职要求：\n熟悉 SQL。\n具有管理经验。\n加分项：\n有开源项目。')
   await page.waitFor(`!${panel}.getElementById('btnRoleMatch').disabled`)
   await page.evaluate(`(() => {
     const w=${panel}.defaultView;
+    const fetch=w.fetch.bind(w);
     w.fetch=async (url, options) => {
+      if (options?.method!=='POST') return fetch(url, options);
       const payload=JSON.parse(JSON.parse(options.body).messages[1].content);
       w.__roleRequests=(w.__roleRequests || 0) + 1;
       if (w.__roleRequests > 1) await new Promise(resolve=>setTimeout(resolve, 300));
+      w.__roleCalls=payload.criteria;
       const rows=payload.criteria.map(item=>({id:item.id,
-        status:item.group==='duties' ? 'related' : item.text.includes('管理') ? 'missing' : 'direct',
-        evidence:item.group==='duties' ? '协助维护数据看板。' : item.group==='preferred' ? '虚构开源项目' : item.text}));
+        status:item.kind==='duties' ? 'partial' : item.requirement.includes('管理') ? 'missing' : 'direct',
+        evidence:item.kind==='duties' ? [item.evidence[0].id] : [999]}));
       return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify({rows})}}]}));
     };
   })()`)
   await click('btnRoleMatch')
-  await page.waitFor(`${role}.querySelector('.tech-match-score')?.textContent.includes('50/100')`)
-  assert.match(await page.evaluate(`${role}.textContent`), /加分项.*待核对/s)
+  await page.waitFor(`${role}.querySelector('.tech-match-score')?.textContent.includes('35/100')`)
+  assert.match(await page.evaluate(`${role}.textContent`), /暂不优先.*加分项.*待确认/s)
   assert.doesNotMatch(await page.evaluate(`${role}.textContent`), /虚构开源项目/)
   await page.send('Emulation.setDeviceMetricsOverride', { width: 1360, height: 1000, deviceScaleFactor: 1, mobile: false })
   await page.waitFor(`${panel}.getElementById('toast').classList.contains('hidden')`)
@@ -442,12 +445,17 @@ try {
   await capture('ui-match.png')
   await wait(async () => (await usageReport()).operations.some(item => item.kind === 'role-match' && item.status === 'success'), 'role match usage')
   await page.waitFor(`${panel}.getElementById('btnRoleMatch').textContent === '分析岗位匹配'`)
+  assert.ok(await page.evaluate(`${panel}.defaultView.__roleCalls.every(item=>!item.requirement.includes('SQL'))`))
+  await click('btnRoleMatch')
+  await page.waitFor(`${role}.textContent.includes('已复用本页结果')`)
+  assert.equal(await page.evaluate(`${panel}.defaultView.__roleRequests`), 1)
+  await writeJd('岗位职责：\n维护数据看板。\n任职要求：\n熟悉 SQL。')
   await click('btnRoleMatch')
   await page.waitFor(`${panel}.defaultView.__roleRequests === 2`)
   await writeJd('岗位职责：\n维护内容系统。')
   await wait(async () => (await usageReport()).operations.some(item => item.kind === 'role-match' && item.status === 'cancelled'), 'obsolete role match cancellation')
   assert.ok(await page.evaluate(`${role}.querySelector('.role-match-result').childElementCount === 0`))
-  checks.push('role match scores duties and requirements, separates bonuses, rejects fabricated quotes and discards responses after editing the JD')
+  checks.push('role match returns a weighted score and advice, reviews only selected evidence in one request, reuses the result and cancels stale analysis')
   completed = true
 } catch (error) {
   if (page) await page.screenshot(resolve('build/panel-ui-failure.png')).catch(() => {})
@@ -464,8 +472,8 @@ try {
       const modelRequests = panelRequests.filter(request => new URL(request.url).pathname.startsWith('/technical-model/'))
       assert.ok(modelRequests.some(request => request.url.endsWith('/tokenizer_config.json')))
       assert.equal(modelRequests.some(request => request.url.endsWith('/model_quantized.onnx')), withModel)
-      assert.ok(modelRequests.every(request => request.method === 'GET' && !request.upload_id && !new URL(request.url).search))
-      checks.push('panel-origin traffic was local, and technical-model requests used fixed static GET paths without uploads')
+      assert.ok(modelRequests.every(request => ['GET', 'HEAD'].includes(request.method) && !request.upload_id && !new URL(request.url).search))
+      checks.push('panel-origin traffic was local, and technical-model requests used fixed static paths without uploads')
     },
   })
 }

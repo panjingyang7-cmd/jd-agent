@@ -3,7 +3,7 @@ import { dot, evidenceSelector, fuse, lexicalDot, rank } from './technicalRetrie
 
 const directory = new URL('../../technical-model/', import.meta.url)
 const yieldToMessages = () => new Promise(resolve => setTimeout(resolve, 0))
-let model, active, pending
+let model, active, pending, cachedExcerpts, cachedEvidence
 
 self.onmessage = ({ data }) => {
   if (data.cancel) {
@@ -24,15 +24,24 @@ async function run(job) {
   const { id, queries, excerpts } = job
   try {
     model ??= await loadBgeModel(directory)
-    const evidence = []
     const rankings = new Map()
     let evidenceComplete = true
-    for (const item of excerpts) {
-      if (job.cancelled) return
-      const vector = await model.encode(item.text)
-      if (vector) evidence.push({ id: item.id, vector })
-      else evidenceComplete = false
-      await yieldToMessages()
+    const reuse = cachedExcerpts?.length === excerpts.length
+      && excerpts.every((item, index) => item.id === cachedExcerpts[index].id && item.text === cachedExcerpts[index].text)
+    let evidence = cachedEvidence
+    if (reuse) {
+      evidenceComplete = evidence.length === excerpts.length
+    } else {
+      evidence = []
+      for (const item of excerpts) {
+        if (job.cancelled) return
+        const vector = await model.encode(item.text)
+        if (vector) evidence.push({ id: item.id, vector })
+        else evidenceComplete = false
+        await yieldToMessages()
+      }
+      cachedExcerpts = excerpts
+      cachedEvidence = evidence
     }
     const select = evidenceSelector(excerpts)
     for (const query of queries) {

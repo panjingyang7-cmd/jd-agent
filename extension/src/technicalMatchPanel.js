@@ -91,7 +91,7 @@ export function mountTechnicalMatch({ card, getInput, onCopy, keywordOnly = fals
     const { required, preferred, hardGaps, counts, highMatch, recommend, displayScore, reason } = assessment
     const unknownHard = [...new Set(parsed.unresolved.filter(item => item.hard).map(item => item.text))]
     const totalGaps = hardGaps.length + unknownHard.length
-    score.textContent = displayScore === null ? '暂无分数' : [`${displayScore} 分`, highMatch && '技术匹配度较高', recommend && '推荐投递'].filter(Boolean).join(' · ')
+    score.textContent = displayScore === null ? '暂无分数' : [`${displayScore} 分`, recommend ? '技术证据充分' : highMatch && '技术匹配度较高'].filter(Boolean).join(' · ')
     gap.textContent = totalGaps ? `${totalGaps} 项硬性要求待核对`
       : !parsed.scopeComplete || reason === 'confirmed-scope-only' ? '硬性要求范围待核对'
         : required.length ? '未发现硬性缺口' : ''

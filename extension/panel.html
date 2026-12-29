@@ -100,11 +100,12 @@
         <div class="workspace-page hidden" id="matchView">
           <section class="card role-match" id="roleMatchCard" aria-labelledby="roleMatchTitle">
             <h2 class="card-title" id="roleMatchTitle">JD 与简历匹配度</h2>
-            <p class="card-description">按职责和任职要求打分，并标出简历依据。</p>
+            <p class="card-description">查看岗位门槛、证据匹配分和投递建议。</p>
             <button class="primary" id="btnRoleMatch" type="button" disabled>分析岗位匹配</button>
-            <p class="action-note">分析时会向已配置的模型发送 JD 和所用简历内容。</p>
+            <p class="action-note">先在本机核对。复核时仅向已配置的模型发送待确认项和候选简历片段。</p>
             <p class="role-match-status" role="status"></p>
             <div class="role-match-result"></div>
+            <button class="mini role-review-button" id="btnRoleReview" type="button" hidden>复核其他候选证据</button>
           </section>
 
           <section class="card tech-match" id="technicalMatchCard" aria-labelledby="technicalMatchTitle">
@@ -206,7 +207,7 @@
         </section>
 
         <div class="settings-footer">
-          <span class="version">JD 打招呼助手 v1.11.0 ·</span>
+          <span class="version">JD 打招呼助手 v1.12.0 ·</span>
           <a class="feedback-link" id="feedbackLink" href="https://github.com/panjingyang7-cmd/jd-agent/issues/new/choose" target="_blank" rel="noopener noreferrer">反馈与建议</a>
         </div>
       </main>

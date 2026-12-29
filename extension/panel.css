@@ -337,6 +337,11 @@ button.primary { background: var(--brand-strong); border-radius: 8px; }
 .match-status-label.direct { background: var(--brand-soft); color: var(--brand-strong); }
 .match-status-label.related, .match-status-label.unverified { background: var(--warn-soft); color: #744822; }
 .role-match-result li p { margin: 4px 0; font-size: 13px; line-height: 1.65; }
+.role-recommendation { margin: 0 0 4px; font-size: 15px; color: var(--brand-strong); }
+.role-advice { margin: 8px 0 0; font-size: 12px; overflow-wrap: anywhere; }
+.role-review-button { margin-top: 8px; }
+.match-status-label.transferable { background: var(--brand-soft); color: var(--brand-strong); }
+.match-status-label.unmet { background: #fcece8; color: #982f26; }
 .tech-match-quote { font-size: 12px; color: var(--sub); }
 .drafts-heading h2 { margin: 0; }
 .empty { display: grid; justify-items: center; gap: 10px; padding: 25px 14px; background: var(--bg); }

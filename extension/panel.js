@@ -24,9 +24,9 @@ import { mountTechnicalMatch } from './src/technicalMatchPanel.js'
 import { mountRoleMatch } from './src/roleMatchPanel.js'
 
 const $ = (id) => document.getElementById(id)
+const WORKSPACES = { compose: 'Compose', match: 'Match', drafts: 'Drafts' }
 const esc = (value) =>
   String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]))
-const hanziCount = (text) => (String(text || '').match(/[\u4e00-\u9fff]/g) || []).length
 
 const state = {
   settings: null,
@@ -153,7 +153,7 @@ async function init() {
   renderJd()
   renderSegments()
   renderSettings()
-  updateSetupBanner()
+  updateGenerateAction()
   bind()
   renderReadPreview()
   if (state.page.readMeta) requestHost('job-route').then(result => updateJobRoute(result.jobRouteId)).catch(() => {})
@@ -216,21 +216,23 @@ function setBusy(busy) {
   const button = $('btnGenerate')
   button.disabled = !busy && (state.readPending || state.reading)
   button.classList.toggle('busy', busy)
-  $('btnGenerateText').textContent = busy ? '取消生成' : '生成打招呼'
+  updateGenerateAction()
 }
 
 function showWorkspace(view) {
   state.workspace = view
-  $('composeView').classList.toggle('hidden', view !== 'compose')
-  $('draftsView').classList.toggle('hidden', view !== 'drafts')
+  for (const [key, suffix] of Object.entries(WORKSPACES)) {
+    $(`${key}View`).classList.toggle('hidden', view !== key)
+    $(`btn${suffix}`).setAttribute('aria-pressed', String(view === key))
+  }
   $('composeActions').classList.toggle('hidden', view !== 'compose' || !$('viewSettings').classList.contains('hidden'))
-  $('btnCompose').setAttribute('aria-pressed', String(view === 'compose'))
-  $('btnDrafts').setAttribute('aria-pressed', String(view === 'drafts'))
   $('viewMain').scrollTop = 0
 }
 
 function updateDraftCount() {
-  $('draftCount').textContent = state.busy ? '…' : String(state.results.length)
+  const count = $('draftCount')
+  count.textContent = state.busy ? '…' : String(state.results.length)
+  count.hidden = !state.busy && !state.results.length
 }
 
 function isModelConfigured() {
@@ -238,8 +240,10 @@ function isModelConfigured() {
   return !!(baseURL && model && (apiKey || isLocalBase(baseURL)))
 }
 
-function updateSetupBanner() {
-  $('setupBanner').classList.toggle('hidden', isModelConfigured())
+function updateGenerateAction() {
+  const configured = isModelConfigured()
+  $('btnGenerateText').textContent = state.busy ? '取消生成' : configured ? '生成草稿' : '配置模型后生成'
+  $('generationNote').hidden = !configured
 }
 
 /** 本机接口（Ollama / LM Studio 等）通常不需要 Key。 */
@@ -274,8 +278,8 @@ function renderResume() {
   if (state.resumeEditing) {
     const text = state.resume ? state.resume.text : ''
     card.innerHTML = `
-      <div class="card-head"><h2 class="card-title"><span class="step-number">01</span>我的简历</h2><span class="muted">编辑后保存</span></div>
-      <textarea class="resume-textarea" id="resumeInput" placeholder="把简历内容粘贴到这里……">${esc(text)}</textarea>
+      <div class="card-head"><h2 class="card-title">简历</h2></div>
+      <textarea class="resume-textarea" id="resumeInput" aria-label="简历正文" placeholder="粘贴简历正文">${esc(text)}</textarea>
       <div class="resume-edit-actions">
         <button class="mini" type="button" data-action="pick-resume">更换文件</button>
         <button class="mini" type="button" data-action="cancel-resume">取消</button>
@@ -286,26 +290,23 @@ function renderResume() {
 
   if (!state.resume) {
     card.innerHTML = `
-      <div class="card-head"><h2 class="card-title"><span class="step-number">01</span>我的简历</h2><span class="warn-tag">必填</span></div>
+      <div class="card-head"><h2 class="card-title">简历</h2></div>
       <div class="dropzone" id="resumeDrop">
-        <div class="dz-icon">↑</div>
-        <div class="dz-title">上传你的简历</div>
-        <div class="dz-sub">PDF / Word / TXT，最大 12MB</div>
+        <p class="dz-sub">PDF、DOCX、TXT 或 Markdown · 最大 12 MB</p>
         <div class="dz-actions">
-          <button class="mini" type="button" data-action="pick-resume">选择文件</button>
-          <button class="link" type="button" data-action="edit-resume">直接粘贴文本</button>
+          <button class="mini ghost" type="button" data-action="pick-resume">上传简历</button>
+          <button class="mini" type="button" data-action="edit-resume">粘贴文本</button>
         </div>
-      </div>
-      <p class="tip">简历保存在本机浏览器，可本地核对技术要求。</p>`
+      </div>`
     bindResumeDrop()
     return
   }
 
-  const name = state.settings.name || guessName(state.resume.text) || '我的简历'
+  const label = state.resume.fileName || state.settings.name || guessName(state.resume.text) || '已粘贴文本'
   card.innerHTML = `
     <div class="resume-ready">
-      <div><h2 class="card-title"><span class="step-number">01</span>我的简历 <span class="ok-tag">已就绪</span></h2>
-        <p class="resume-ready-meta">${esc(name)} · ${state.resume.text.length.toLocaleString('zh-CN')} 字 <span class="resume-file">· ${esc(state.resume.fileName || '粘贴的文本')}</span></p></div>
+      <div><h2 class="card-title">简历 <span class="ok-tag">已就绪</span></h2>
+        <p class="resume-ready-meta">${esc(label)}</p></div>
       <button class="mini" type="button" data-action="edit-resume">管理</button>
     </div>`
 }
@@ -351,7 +352,7 @@ async function importResumeFile(file) {
     }
     renderResume()
     renderSettings()
-    updateSetupBanner()
+    updateGenerateAction()
     toast(`已载入简历（${state.resume.text.length.toLocaleString('zh-CN')} 字）`)
   } catch (error) {
     toast(error && error.message ? error.message : '简历解析失败', 'error')
@@ -396,7 +397,7 @@ function renderJd() {
 function updateJdCount() {
   refreshTechnicalMatch()
   const count = state.jd.length
-  $('jdCount').textContent = count === 0 ? '0 字' : `${count.toLocaleString('zh-CN')} 字 · ${hanziCount(state.jd)} 汉字`
+  $('jdCount').textContent = count ? `${count.toLocaleString('zh-CN')} 字` : ''
 }
 
 function setJd(text, options = {}) {
@@ -506,7 +507,8 @@ function renderReadPreview() {
   if (notice) { $('pageReadSummary').textContent = notice; return }
   const changes = [meta.skippedBlocks && `略去 ${meta.skippedBlocks} 处操作或隐藏信息`, meta.removedLines && `过滤 ${meta.removedLines} 行按钮或福利`, meta.omittedLines && `精简 ${meta.omittedLines} 条内容`].filter(Boolean)
   $('pageReadSummary').textContent = state.page.title || '已读取当前职位'
-  $('pageReadMeta').textContent = `已读取 · ${meta.keptChars.toLocaleString('zh-CN')} 字符${state.page.company ? ` · ${state.page.company}` : ''}`
+  $('pageReadMeta').textContent = state.page.company || ''
+  $('pageReadMeta').classList.toggle('hidden', !state.page.company)
   const warnings = meta.warnings || []
   $('pageReadWarnings').replaceChildren(...warnings.map(warning => {
     const item = document.createElement('li')
@@ -787,7 +789,7 @@ async function saveSettingsFromForm() {
   state.style = state.settings.style
   state.variants = state.settings.variants
   renderSegments()
-  updateSetupBanner()
+  updateGenerateAction()
   renderSettings()
   closeSettings()
   toast('设置已保存')
@@ -916,6 +918,7 @@ async function loadModelList() {
 /* ---------------- 生成 ---------------- */
 
 function renderSegments() {
+  $('generationSummary').textContent = `${state.style} · ${state.variants} 版`
   document.querySelectorAll('#styleGroup button').forEach((button) => {
     button.classList.toggle('active', button.dataset.style === state.style)
     button.setAttribute('aria-pressed', String(button.dataset.style === state.style))
@@ -1111,15 +1114,8 @@ function renderEmptyState() {
   updateDraftCount()
   $('results').innerHTML = `
     <div class="empty" id="emptyState">
-      <svg viewBox="0 0 96 72" fill="none" aria-hidden="true">
-        <rect x="14" y="10" width="52" height="46" rx="7" fill="#e8f8f8" stroke="#bfe9e9" />
-        <path d="M25 24h30M25 32h30M25 40h18" stroke="#7ccfcf" stroke-width="3" stroke-linecap="round" />
-        <rect x="46" y="30" width="36" height="32" rx="8" fill="#ffffff" stroke="#cfe9e9" />
-        <path d="M55 42h18M55 50h12" stroke="#9adcdc" stroke-width="3" stroke-linecap="round" />
-        <circle cx="74" cy="56" r="9" fill="#00a6a7" />
-        <path d="m70.5 56 2.4 2.4 4.4-4.8" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-      </svg>
-      <p>上传简历、贴入 JD<br />生成一条能直接发出去的开场白</p>
+      <p>暂无草稿</p>
+      <button class="mini" type="button" data-action="go-compose">返回填写资料</button>
     </div>`
 }
 
@@ -1157,7 +1153,7 @@ function renderResults() {
   const engineering = state.anchors?.engineering?.selected || []
   const evidence = document.createElement('details')
   evidence.className = 'evidence-drawer'
-  evidence.innerHTML = '<summary>查看匹配依据与技术缺口</summary><p class="evidence-intro">下列内容用于说明草稿依据，请结合原始简历核对。</p>'
+  evidence.innerHTML = '<summary>查看草稿依据</summary>'
   if (engineering.length) {
     const details = document.createElement('details')
     details.className = 'anchor-line'
@@ -1209,11 +1205,10 @@ function renderResults() {
     head.className = 'result-head'
     head.innerHTML = `
       <span class="result-number">版本 ${String(index + 1).padStart(2, '0')}</span>
-      <span class="badge ${variant.checksPassed ? 'ok' : 'warn'}">${variant.checksPassed ? '规则检查通过' : '需核对'}</span>
-      <button class="mini" type="button" aria-label="复制版本 ${index + 1}" data-action="copy" data-index="${index}">复制</button>`
+      <span class="badge ${variant.checksPassed ? 'ok' : 'warn'}">${variant.checksPassed ? '规则通过' : '需核对'}</span>`
     const focus = document.createElement('p')
     focus.className = 'result-focus'
-    focus.textContent = `表达侧重：${variant.angle || '综合'}`
+    focus.textContent = variant.angle || '综合'
 
     const greeting = document.createElement('p')
     greeting.className = 'greeting'
@@ -1223,10 +1218,11 @@ function renderResults() {
     foot.className = 'result-foot'
     const count = document.createElement('span')
     count.className = 'muted'
-    count.textContent = `${variant.greeting.length} 字 · ${hanziCount(variant.greeting)} 汉字`
+    count.textContent = `${variant.greeting.length} 字`
     const actions = document.createElement('div')
     actions.className = 'foot-actions'
-    actions.innerHTML = `<button class="mini ghost" type="button" aria-label="将版本 ${index + 1} 填入聊天框" data-action="fill" data-index="${index}">填入聊天框</button>`
+    actions.innerHTML = `<button class="mini" type="button" aria-label="复制版本 ${index + 1}" data-action="copy" data-index="${index}">复制</button>
+      <button class="mini ghost" type="button" aria-label="将版本 ${index + 1} 填入聊天框" data-action="fill" data-index="${index}">填入聊天框</button>`
     foot.appendChild(count)
     foot.appendChild(actions)
 
@@ -1325,8 +1321,9 @@ function closePanel() {
 /* ---------------- 事件 ---------------- */
 
 function bind() {
-  $('btnCompose').addEventListener('click', () => showWorkspace('compose'))
-  $('btnDrafts').addEventListener('click', () => showWorkspace('drafts'))
+  for (const [view, suffix] of Object.entries(WORKSPACES)) {
+    $(`btn${suffix}`).addEventListener('click', () => showWorkspace(view))
+  }
   $('btnCancelGeneration').addEventListener('click', onGenerate)
   $('pageReadDetails').addEventListener('toggle', () => {
     updateJdPresentation()
@@ -1335,7 +1332,6 @@ function bind() {
   $('btnClose').addEventListener('click', closePanel)
   $('btnSettings').addEventListener('click', openSettings)
   $('btnBack').addEventListener('click', closeSettings)
-  $('setupBanner').addEventListener('click', openSettings)
 
   $('fileResume').addEventListener('change', async (event) => {
     const file = event.target.files && event.target.files[0]
@@ -1463,6 +1459,11 @@ function bind() {
   $('results').addEventListener('click', async (event) => {
     const target = event.target.closest('[data-action]')
     if (!target) return
+    if (target.dataset.action === 'go-compose') {
+      showWorkspace('compose')
+      $('btnCompose').focus()
+      return
+    }
     const index = Number(target.dataset.index)
     const variant = state.results[index]
     if (!variant) return
@@ -1528,7 +1529,7 @@ function bind() {
     renderSettings()
     renderSegments()
     renderEmptyState()
-    updateSetupBanner()
+    updateGenerateAction()
     toast(clearedUsage ? '本地数据已清除' : '模型用量记录清除失败，请重试', clearedUsage ? '' : 'error')
   })
 

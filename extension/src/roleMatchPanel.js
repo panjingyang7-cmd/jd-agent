@@ -27,22 +27,25 @@ export function mountRoleMatch({ card, getInput, getSettings, requestPermission 
     if (current && Object.keys(input).every(key => input[key] === current[key])) return
     if (controller) controller.abort()
     controller = null
-    const changed = !!current
     current = input
     result.replaceChildren()
     updateButton()
     status.textContent = input.pending
-      || (!input.jd.trim() || !input.resume.trim() ? '准备好简历和岗位描述后即可分析。' : changed ? '可分析当前简历和岗位。' : '')
+      || (!input.jd.trim() || !input.resume.trim() ? '请先在「填写资料」添加简历和 JD。' : '')
   }
 
   function render({ rows, omitted, truncated, partialResume }) {
     const fragment = document.createDocumentFragment()
     const { score, direct, related, unverified, total } = scoreRoleRows(rows)
     const limited = omitted || truncated || partialResume || unverified
-    fragment.append(element('p', score === null
-      ? '岗位匹配度 · 暂无可评分结果'
-      : `岗位匹配度 · ${score}/100${limited ? '（部分范围）' : ''}`, 'tech-match-score'))
-    if (total) fragment.append(element('p', `${total} 项计分条件 · 直接依据 ${direct} 项 · 部分支持 ${related} 项 · 待核对 ${unverified} 项`, 'muted'))
+    const overview = element('div', '', 'match-overview')
+    const scoreLine = element('p', '', 'match-score-line')
+    scoreLine.append(element('strong', score === null ? '暂无评分' : `${score}/100`, 'tech-match-score'))
+    if (limited) scoreLine.append(element('span', '部分范围', 'badge warn'))
+    overview.append(scoreLine)
+    const missing = total - direct - related - unverified
+    if (total) overview.append(element('p', `直接依据 ${direct} · 部分支持 ${related} · 未体现 ${missing} · 待核对 ${unverified}`, 'match-counts'))
+    fragment.append(overview)
     for (const [group, label] of Object.entries(groups)) {
       const items = rows.filter(row => row.group === group)
       if (!items.length) continue
@@ -53,20 +56,23 @@ export function mountRoleMatch({ card, getInput, getSettings, requestPermission 
       const list = document.createElement('ul')
       for (const item of items) {
         const entry = element('li', '')
-        entry.append(element('strong', statuses[item.status]), element('p', item.text))
+        entry.append(element('strong', statuses[item.status], `match-status-label ${item.status}`), element('p', item.text))
         if (item.evidence) entry.append(element('blockquote', item.evidence, 'tech-match-quote'))
         list.append(entry)
       }
       details.append(list)
       fragment.append(details)
     }
-    const scope = [
-      '每项直接依据计 1，部分支持计 0.5，其余计 0；加分项单列。请核对原文。',
-      omitted && `另有 ${omitted} 条超出本次分析上限。`,
+    const scope = document.createElement('details')
+    scope.append(element('summary', '评分说明'))
+    scope.append(element('p', '直接依据计 1 分，部分支持计 0.5 分，其余计 0 分。加分项单列。', 'muted'))
+    const limits = [
+      omitted && `另有 ${omitted} 条超出分析上限。`,
       truncated && 'JD 有截断。',
-      partialResume && '简历较长，仅使用了部分内容。',
+      partialResume && '简历仅分析了部分内容。',
     ].filter(Boolean).join('')
-    result.replaceChildren(element('p', scope, 'muted'), fragment)
+    if (limits) scope.append(element('p', limits, 'muted'))
+    result.replaceChildren(fragment, scope)
   }
 
   button.addEventListener('click', async () => {
@@ -97,7 +103,7 @@ export function mountRoleMatch({ card, getInput, getSettings, requestPermission 
       const report = await analyzeRoleMatch({ ...input, settings, signal: run.signal, onRequest: usage.request('role-match') })
       if (run.signal.aborted) return
       render(report)
-      status.textContent = `已核对 ${report.rows.length} 项`
+      status.textContent = ''
       outcome = 'success'
     } catch (error) {
       if (!run.signal.aborted) status.textContent = error.message || '岗位分析暂时不可用，请重试'

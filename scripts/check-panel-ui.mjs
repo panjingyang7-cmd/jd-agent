@@ -63,6 +63,7 @@ try {
   checks.push('320px, 404px and desktop viewports retain navigation, a visible primary action and no horizontal overflow or covering launcher')
   const feedback = `${panel}.getElementById('feedbackLink')`
   await page.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: false })
+  await click('btnSettings')
   const feedbackAttributes = await page.evaluate(`(() => {
     const link = ${feedback}, d = link.ownerDocument, r = link.getBoundingClientRect();
     link.focus();
@@ -77,6 +78,7 @@ try {
     reachable: true,
   })
   await page.evaluate(`${feedback}.blur()`)
+  await click('btnBack')
   checks.push('feedback is keyboard-focusable at 320px and opens a fixed GitHub URL without a referrer or opener')
   await page.send('Emulation.setDeviceMetricsOverride', { width: 1360, height: 1000, deviceScaleFactor: 1, mobile: false })
   await page.waitFor(`${panel}.getElementById('toast').classList.contains('hidden')`)
@@ -99,6 +101,11 @@ try {
   const matchExample = () => click('btnMatchExample')
   const savedInputs = () => page.evaluate(`${panel}.defaultView.JDPlatform.storageGet(['resume','lastJd','settings'])`)
   const beforeExample = await savedInputs()
+  await click('btnMatch')
+  assert.ok(!await hasClass('matchView'))
+  assert.ok(await hasClass('composeView'))
+  assert.ok(await hasClass('composeActions'))
+  assert.equal(await page.evaluate(`${panel}.getElementById('btnMatch').getAttribute('aria-pressed')`), 'true')
   await matchExample()
   await page.waitFor(`${example}.open && ${example}.querySelector('.tech-match-score').textContent === '50 分'`)
   assert.equal(await page.evaluate(`${example}.querySelector('.tech-match-gap').textContent`), '1 项硬性要求待核对')
@@ -116,6 +123,7 @@ try {
   checks.push('local match example shows a hard gap, fits a 320px viewport, and restores focus without changing saved inputs')
   await page.send('Emulation.setDeviceMetricsOverride', { width: 1360, height: 1000, deviceScaleFactor: 1, mobile: false })
 
+  await click('btnCompose')
   await click('btnGenerate')
   await page.waitFor(`${panel}.querySelectorAll('.result:not(.skeleton)').length===3`)
   await page.waitFor(`${panel}.getElementById('draftCount').textContent==='3'`)
@@ -201,6 +209,7 @@ try {
   await click('btnCompose')
   await page.waitFor(`${panel}.querySelector('#variantGroup [data-count="1"][aria-pressed="true"]') !== null`)
   // After clearing settings the preview must also work without a configured model.
+  await click('btnMatch')
   await matchExample()
   await page.waitFor(`${example}.open && ${example}.querySelector('.tech-match-score').textContent === '50 分'`)
   await page.evaluate(`${example}.querySelector('button').click()`)
@@ -427,6 +436,10 @@ try {
   await page.waitFor(`${role}.querySelector('.tech-match-score')?.textContent.includes('50/100')`)
   assert.match(await page.evaluate(`${role}.textContent`), /加分项.*待核对/s)
   assert.doesNotMatch(await page.evaluate(`${role}.textContent`), /虚构开源项目/)
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 1360, height: 1000, deviceScaleFactor: 1, mobile: false })
+  await page.waitFor(`${panel}.getElementById('toast').classList.contains('hidden')`)
+  await page.evaluate(`${panel}.getElementById('viewMain').scrollTop=0`)
+  await capture('ui-match.png')
   await wait(async () => (await usageReport()).operations.some(item => item.kind === 'role-match' && item.status === 'success'), 'role match usage')
   await page.waitFor(`${panel}.getElementById('btnRoleMatch').textContent === '分析岗位匹配'`)
   await click('btnRoleMatch')

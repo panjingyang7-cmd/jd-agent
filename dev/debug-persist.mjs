@@ -12,7 +12,7 @@ const info = await panel.evaluate(`(() => ({
   toast: document.getElementById('toast').innerText,
   cards: document.querySelectorAll('.result').length,
   skeletons: document.querySelectorAll('.result.skeleton').length,
-  banner: !document.getElementById('setupBanner').classList.contains('hidden'),
+  modelConfigured: !document.getElementById('generationNote').hidden,
   model: document.getElementById('setModel').value,
   base: document.getElementById('setBase').value,
 }))()`)

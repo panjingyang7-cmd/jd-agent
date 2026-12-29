@@ -106,6 +106,23 @@ try {
   assert.ok(await hasClass('composeView'))
   assert.ok(await hasClass('composeActions'))
   assert.equal(await page.evaluate(`${panel}.getElementById('btnMatch').getAttribute('aria-pressed')`), 'true')
+  const motionStyles = () => page.evaluate(`(() => {
+    const d=${panel}, w=d.defaultView, host=document.getElementById('jd-agent-host');
+    const nav=w.getComputedStyle(d.getElementById('workspaceNav'),'::before');
+    return {
+      nav:nav.transitionDuration,
+      workspace:w.getComputedStyle(d.getElementById('matchView')).animationName,
+      shell:getComputedStyle(host.shadowRoot.querySelector('.panel')).transitionDuration,
+    };
+  })()`)
+  await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] })
+  const motion = await motionStyles()
+  assert.notEqual(motion.nav, '0s')
+  assert.equal(motion.workspace, 'workspace-enter')
+  await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
+  assert.deepEqual(await motionStyles(), { nav: '0s', workspace: 'none', shell: '0s' })
+  await page.send('Emulation.setEmulatedMedia', { features: [] })
+  checks.push('workspace and host motion respect the browser reduced-motion setting')
   await matchExample()
   await page.waitFor(`${example}.open && ${example}.querySelector('.tech-match-score').textContent === '50 分'`)
   assert.equal(await page.evaluate(`${example}.querySelector('.tech-match-gap').textContent`), '1 项硬性要求待核对')
@@ -139,6 +156,17 @@ try {
   checks.push('generation opens numbered drafts first; technical focus is secondary and source evidence stays collapsed after drafts')
   await page.waitFor(`${panel}.getElementById('toast').classList.contains('hidden')`)
   await capture('ui-drafts.png')
+  const copy = `${panel}.querySelector('.result [data-action="copy"]')`
+  await page.evaluate(`(() => {
+    const w=${panel}.defaultView;
+    w.navigator.clipboard.writeText=async text=>{w.__draftCopy=text};
+    ${copy}.click();
+    ${copy}.click();
+  })()`)
+  await page.waitFor(`${copy}.classList.contains('copy-confirmed')`)
+  assert.equal(await page.evaluate(`${panel}.defaultView.__draftCopy`), drafts[0])
+  await page.waitFor(`${copy}.textContent === '复制' && !${copy}.classList.contains('copy-confirmed')`)
+  checks.push('repeated draft copies keep the success state temporary and copy the current draft')
   await click('btnCompose')
   assert.equal(await page.evaluate(`${panel}.getElementById('jdInput').value`), original)
   assert.ok(!await hasClass('composeActions'))
@@ -437,6 +465,7 @@ try {
   })()`)
   await click('btnRoleMatch')
   await page.waitFor(`${role}.querySelector('.tech-match-score')?.textContent.includes('35/100')`)
+  assert.equal(await page.evaluate(`${role}.querySelector('.match-meter-fill').style.getPropertyValue('--fill')`), '35%')
   assert.match(await page.evaluate(`${role}.textContent`), /暂不优先.*加分项.*待确认/s)
   assert.doesNotMatch(await page.evaluate(`${role}.textContent`), /虚构开源项目/)
   await page.send('Emulation.setDeviceMetricsOverride', { width: 1360, height: 1000, deviceScaleFactor: 1, mobile: false })

@@ -58,6 +58,7 @@ const state = {
 let toastTimer = 0
 let saveJdTimer = 0
 let refreshTechnicalMatch = () => {}
+const copyFeedbackTimers = new WeakMap()
 
 init()
 
@@ -303,9 +304,13 @@ function renderResume() {
   }
 
   const label = state.resume.fileName || state.settings.name || guessName(state.resume.text) || '已粘贴文本'
+  const kind = fileKind(state.resume.fileName)
+  const format = kind === 'text' && /\.(?:md|markdown)$/i.test(state.resume.fileName) ? 'MD'
+    : kind === 'docx' ? 'DOCX' : kind === 'pdf' ? 'PDF' : 'TXT'
   card.innerHTML = `
     <div class="resume-ready">
-      <div><h2 class="card-title">简历 <span class="ok-tag">已就绪</span></h2>
+      <span class="file-badge" aria-hidden="true">${format}</span>
+      <div class="resume-ready-info"><h2 class="card-title">简历 <span class="ok-tag">已就绪</span></h2>
         <p class="resume-ready-meta">${esc(label)}</p></div>
       <button class="mini" type="button" data-action="edit-resume">管理</button>
     </div>`
@@ -1473,13 +1478,15 @@ function bind() {
         toast('复制失败，请手动选中文字复制', 'error')
         return
       }
-      const old = target.textContent
+      window.clearTimeout(copyFeedbackTimers.get(target))
       target.textContent = '已复制'
-      target.classList.add('ghost')
-      window.setTimeout(() => {
-        target.textContent = old
-        target.classList.remove('ghost')
+      target.classList.add('copy-confirmed')
+      const timer = window.setTimeout(() => {
+        target.textContent = '复制'
+        target.classList.remove('copy-confirmed')
+        copyFeedbackTimers.delete(target)
       }, 1500)
+      copyFeedbackTimers.set(target, timer)
       toast('已复制，去 BOSS 直聘粘贴发送')
     } else if (target.dataset.action === 'fill') {
       await fillChat(variant.greeting, target)

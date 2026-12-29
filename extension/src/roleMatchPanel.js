@@ -43,6 +43,7 @@ export function mountRoleMatch({ card, getInput, getSettings, requestPermission 
 
   function updateButton() {
     button.textContent = controller ? '取消分析' : '分析岗位匹配'
+    card.classList.toggle('is-running', !!controller)
     button.disabled = !controller && (!current.jd.trim() || !current.resume.trim() || !!current.pending)
     reviewButton.hidden = !latest?.report.canReview || !getSettings()
     reviewButton.disabled = !!controller
@@ -68,10 +69,25 @@ export function mountRoleMatch({ card, getInput, getSettings, requestPermission 
     const { rows, omitted, truncated, partialResume, unclassified, metrics, recommendation } = report
     const fragment = document.createDocumentFragment()
     const overview = element('div', '', 'match-overview')
-    overview.append(element('h3', recommendations[recommendation.code], 'role-recommendation'))
+    overview.dataset.recommendation = recommendation.code
+    const header = element('div', '', 'match-overview-head')
+    header.append(element('span', '证据匹配分', 'match-overview-label'),
+      element('h3', recommendations[recommendation.code], 'role-recommendation'))
+    overview.append(header)
     const scoreLine = element('p', '', 'match-score-line')
-    scoreLine.append(element('strong', metrics.score === null ? '暂无可用评分' : `${metrics.score}/100`, 'tech-match-score'))
+    const score = element('strong', metrics.score === null ? '暂无可用评分' : String(metrics.score), 'tech-match-score')
+    if (metrics.score === null) score.classList.add('score-unavailable')
+    else score.append(element('span', '/100', 'match-score-denominator'))
+    scoreLine.append(score)
     overview.append(scoreLine)
+    if (metrics.score !== null) {
+      const meter = element('div', '', 'match-meter')
+      meter.setAttribute('aria-hidden', 'true')
+      const fill = element('span', '', 'match-meter-fill')
+      fill.style.setProperty('--fill', `${metrics.score}%`)
+      meter.append(fill)
+      overview.append(meter)
+    }
     const coreCount = metrics.core.total ? ` · 核心职责直接支持 ${metrics.core.direct}/${metrics.core.total}` : ''
     if (metrics.total) overview.append(element('p', `已核对 ${metrics.resolved}/${metrics.total} 个计分项${coreCount}`, 'match-counts'))
     for (const line of recommendationText(recommendation, truncated || partialResume || unclassified || omitted)) {

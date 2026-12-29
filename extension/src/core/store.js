@@ -12,7 +12,7 @@ export const DEFAULT_SETTINGS = {
   visionModel: '',
   name: '',
   style: '亲和真诚',
-  variants: 3,
+  variants: 1,
   fastMode: true,
   jdAnchors: true,
 }
@@ -75,7 +75,7 @@ export async function saveSettings(settings) {
     visionModel: String(settings.visionModel ?? '').trim(),
     name: String(settings.name ?? '').trim(),
     style: settings.style,
-    variants: Number(settings.variants) || 3,
+    variants: Number(settings.variants) || DEFAULT_SETTINGS.variants,
     fastMode: settings.fastMode !== false,
     jdAnchors: settings.jdAnchors !== false,
   }

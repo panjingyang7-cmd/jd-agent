@@ -61,13 +61,18 @@ function renderCriterion(item, sources, scored, candidates) {
   return entry
 }
 
-export function mountTechnicalMatch({ card, getInput }) {
+export function mountTechnicalMatch({ card, getInput, onCopy, keywordOnly = false }) {
   const score = card.querySelector('.tech-match-score')
   const status = card.querySelector('.tech-match-status')
   const gap = card.querySelector('.tech-match-gap')
   const coverage = card.querySelector('.tech-match-coverage')
   const details = card.querySelector('.tech-match-details')
   const retry = card.querySelector('.tech-match-retry')
+  const copy = card.querySelector('.tech-match-copy')
+  let checklist = ''
+  copy?.addEventListener('click', () => {
+    if (checklist) onCopy(checklist)
+  })
   let worker, active, previous, timer, idleTimer, revision = 0
 
   function reset(message) {
@@ -78,6 +83,8 @@ export function mountTechnicalMatch({ card, getInput }) {
     details.open = false
     details.hidden = true
     details.querySelector('.tech-match-items').replaceChildren()
+    checklist = ''
+    if (copy) copy.hidden = true
   }
 
   function render(assessment, parsed, candidates, mode, modelFailed, limit) {
@@ -113,6 +120,19 @@ export function mountTechnicalMatch({ card, getInput }) {
     details.firstElementChild.textContent = preferred.length ? `查看要求与原文证据 · 加分项 ${preferred.length} 项` : '查看要求与原文证据'
     details.hidden = !items.childElementCount
     retry.hidden = !modelFailed
+    if (copy && !details.hidden) {
+      checklist = [
+        '技术要求核对清单',
+        score.textContent,
+        gap.textContent,
+        status.textContent,
+        ...[['必需项', required], ['加分项', preferred]].flatMap(([label, rows]) => rows.length
+          ? [label, ...rows.map(item => `- [${[item.hard && '硬性', statuses[item.status]].filter(Boolean).join(' · ')}] ${item.text}`)]
+          : []),
+        ...(unresolved.length ? ['需人工核对的 JD 原文', ...unresolved.map(quote => `- ${quote}`)] : []),
+      ].filter(Boolean).join('\n')
+      copy.hidden = false
+    }
   }
 
   function stopWorker() {
@@ -164,7 +184,7 @@ export function mountTechnicalMatch({ card, getInput }) {
     const facts = extractEngineeringFacts(resume, { includeProvenance: true, matchTechnicalLine: matchCriterionLines(criteria) })
     const byId = new Map(facts.map(fact => [fact.id, fact]))
     const excerpts = facts.map(fact => ({ id: fact.id, text: fact.evidence }))
-    const model = queries.length && excerpts.length
+    const model = !keywordOnly && queries.length && excerpts.length
       ? await retrieve(id, queries.slice(0, MAX_MODEL_QUERIES), excerpts.slice(0, MAX_MODEL_FACTS))
       : null
     if (id !== revision) return

@@ -1,14 +1,16 @@
 # JD Agent
 
-### 在招聘页面，把个人经历写成有岗位依据的开场白。
+### BOSS 直聘浏览器扩展：核对职位要求，写有简历依据的开场白
 
 给一条消息润色并不难。连续看岗位时，真正重复的是：整理 JD、找对应经历、解释写作要求、核对模型有没有夸大，再把结果带回聊天框。
 
 **JD Agent 把这些步骤连接在 BOSS 直聘页面里：复用简历，读取当前岗位，选择原文依据，生成可核对的草稿，由你决定发送。**
 
-[下载扩展](https://github.com/panjingyang7-cmd/jd-agent/releases/latest) · [安装指南](docs/INSTALL.md) · [真实使用记录](docs/REAL_USAGE.md) · [为什么选择 JD Agent](docs/WHY_JD_AGENT.md) · [English](README.en.md)
+[下载 Chrome / Edge 扩展 ZIP](https://github.com/panjingyang7-cmd/jd-agent/releases/latest/download/jd-agent-extension-1.10.0.zip) · [安装指南](docs/INSTALL.md) · [版本发布页](https://github.com/panjingyang7-cmd/jd-agent/releases/latest) · [English](README.en.md)
 
-Chrome / Edge 扩展 · 自备 OpenAI 兼容接口 · 无需部署后端 · MIT 开源
+**新增 JD 与简历匹配度评分。** 上传简历并读取或粘贴岗位描述，点击「分析岗位匹配」即可查看职责、任职要求的百分制证据覆盖度、逐项缺口和可回查的简历原文。分析使用你配置的模型；也可先点击「试用示例」，体验无需 API 的技术匹配。
+
+Chrome / Edge 116+ · 可本地核对岗位 · 无需部署后端 · MIT 开源
 
 ![Edge 中实际安装的 JD Agent：真实岗位输入与已有真实生成记录，姓名和文件名等已遮挡](docs/assets/live/2026-12-08/overview.png)
 
@@ -67,8 +69,8 @@ JD Agent 会建立“岗位条件 → 简历原文 → 草稿”的对照。例�
 
 1. 从 [最新 Release](https://github.com/panjingyang7-cmd/jd-agent/releases/latest) 下载扩展 ZIP，解压到固定目录。
 2. 打开 `chrome://extensions` 或 `edge://extensions`，开启开发者模式，加载直接包含 `manifest.json` 的目录。
-3. 刷新 BOSS 直聘页面，打开 JD 面板，在设置里配置个人 API 地址、Key 与文本模型。
-4. 上传简历，读取或粘贴一份 JD，先生成 **1 个版本**，核对后再使用。
+3. 刷新 BOSS 直聘页面并打开 JD 面板，点击「试用示例」，或上传简历并读取当前岗位查看技术要求。
+4. 想生成开场白时，在设置中配置个人 API 地址、Key 与文本模型。新配置默认生成 **1 个版本**，核对后再使用。
 
 需要 Chrome / Edge 116+。目前通过开发者模式安装，尚未上架浏览器商店。截图识别需支持图片的模型。
 

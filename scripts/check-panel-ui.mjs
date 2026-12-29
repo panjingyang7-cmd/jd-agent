@@ -95,6 +95,27 @@ try {
   assert.equal(await page.evaluate(`${panel}.getElementById('jdInput').value`), original)
   checks.push('review replaces the duplicate editor; sections flow on the main page without individual scrollbars and edits remain intact')
 
+  const example = `${panel}.getElementById('matchExampleDialog')`
+  const matchExample = () => click('btnMatchExample')
+  const savedInputs = () => page.evaluate(`${panel}.defaultView.JDPlatform.storageGet(['resume','lastJd','settings'])`)
+  const beforeExample = await savedInputs()
+  await matchExample()
+  await page.waitFor(`${example}.open && ${example}.querySelector('.tech-match-score').textContent === '50 分'`)
+  assert.equal(await page.evaluate(`${example}.querySelector('.tech-match-gap').textContent`), '1 项硬性要求待核对')
+  assert.match(await page.evaluate(`${example}.querySelector('.tech-match-items').textContent`), /未体现.*必须有 Java 项目经验/)
+  await page.evaluate(`${example}.querySelector('.tech-match-details').open = true`)
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 700, deviceScaleFactor: 1, mobile: false })
+  assert.ok(await page.evaluate(`(() => { const dialog=${example}; return dialog.scrollWidth <= dialog.clientWidth })()`))
+  await capture('ui-match-example.png')
+  const escape = { key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }
+  await page.send('Input.dispatchKeyEvent', { ...escape, type: 'rawKeyDown' })
+  await page.send('Input.dispatchKeyEvent', { ...escape, type: 'keyUp' })
+  await page.waitFor(`${example}.open === false && ${panel}.activeElement.id === 'btnMatchExample'`)
+  assert.equal(await page.evaluate(`${panel}.getElementById('jdInput').value`), original)
+  assert.deepEqual(await savedInputs(), beforeExample)
+  checks.push('local match example shows a hard gap, fits a 320px viewport, and restores focus without changing saved inputs')
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 1360, height: 1000, deviceScaleFactor: 1, mobile: false })
+
   await click('btnGenerate')
   await page.waitFor(`${panel}.querySelectorAll('.result:not(.skeleton)').length===3`)
   await page.waitFor(`${panel}.getElementById('draftCount').textContent==='3'`)
@@ -178,6 +199,11 @@ try {
 
   await click('btnBack')
   await click('btnCompose')
+  await page.waitFor(`${panel}.querySelector('#variantGroup [data-count="1"][aria-pressed="true"]') !== null`)
+  // After clearing settings the preview must also work without a configured model.
+  await matchExample()
+  await page.waitFor(`${example}.open && ${example}.querySelector('.tech-match-score').textContent === '50 分'`)
+  await page.evaluate(`${example}.querySelector('button').click()`)
   const match = selector => `${panel}.querySelector('#technicalMatchCard ${selector}')`
   const writeJd = jd => page.evaluate(`(() => {const input=${panel}.getElementById('jdInput'); input.value=${JSON.stringify(jd)}; input.dispatchEvent(new Event('input',{bubbles:true}));})()`)
   const skills = '## 技能\n技能：Python、FastAPI、Redis、PostgreSQL、Docker、Kafka、Git、SQL、Linux、Django'
@@ -226,7 +252,18 @@ try {
   const quotes = await page.evaluate(`${match('.tech-match-items')}.innerText`)
   assert.match(quotes, /虚构预约服务/)
   assert.match(quotes, /使用\nJava 实现预约接口/)
+  await page.evaluate(`(() => {
+    const w=${panel}.defaultView;
+    w.navigator.clipboard.writeText=async text=>{w.__copiedChecklist=text};
+    ${match('.tech-match-copy')}.click();
+  })()`)
+  const checklist = await page.evaluate(`${panel}.defaultView.__copiedChecklist`)
+  assert.match(checklist, /\[硬性 · 已满足\] 必须有 Java 项目经验/)
+  assert.match(checklist, /加分项/)
+  assert.doesNotMatch(checklist, /虚构预约服务|Java 实现预约接口/)
   await writeJd(requirements(4) + '\n' + '虚构背景正文。'.repeat(2000) + '\n必须有 Rust 项目经验。')
+  assert.ok(await page.evaluate(`${match('.tech-match-copy')}.hidden`))
+  checks.push('copied checklist contains criterion status without resume excerpts and is invalidated when the JD changes')
   await expectScore(100)
   assert.ok(await page.evaluate(`${match('.tech-match-status')}.textContent.includes('仅核对可确认范围')`))
   assert.doesNotMatch(await page.evaluate(`${match('.tech-match-score')}.textContent`), /推荐投递/)
@@ -364,6 +401,40 @@ try {
   await page.waitFor(`${match('.tech-match-status')}.textContent.includes('载入简历')`)
   assert.equal(await page.evaluate(`${match('.tech-match-score')}.textContent`), '')
   checks.push('switching JD and stored resume invalidates the result; exact 80, direct hard evidence, original multiline quote, clipping, empty JD, ineligible JD, and missing resume')
+
+  const role = `${panel}.getElementById('roleMatchCard')`
+  await click('btnSettings')
+  await page.evaluate(`(() => { const d=${panel}; d.getElementById('setBase').value=${JSON.stringify(origin + '/v1')};
+    d.getElementById('setModel').value='mock-model'; })()`)
+  await click('btnSaveSettings')
+  await page.waitFor(`${panel}.getElementById('viewSettings').classList.contains('hidden')`)
+  await writeResume('熟悉 SQL。\n协助维护数据看板。')
+  await writeJd('岗位职责：\n搭建数据看板。\n任职要求：\n熟悉 SQL。\n具有管理经验。\n加分项：\n有开源项目。')
+  await page.waitFor(`!${panel}.getElementById('btnRoleMatch').disabled`)
+  await page.evaluate(`(() => {
+    const w=${panel}.defaultView;
+    w.fetch=async (url, options) => {
+      const payload=JSON.parse(JSON.parse(options.body).messages[1].content);
+      w.__roleRequests=(w.__roleRequests || 0) + 1;
+      if (w.__roleRequests > 1) await new Promise(resolve=>setTimeout(resolve, 300));
+      const rows=payload.criteria.map(item=>({id:item.id,
+        status:item.group==='duties' ? 'related' : item.text.includes('管理') ? 'missing' : 'direct',
+        evidence:item.group==='duties' ? '协助维护数据看板。' : item.group==='preferred' ? '虚构开源项目' : item.text}));
+      return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify({rows})}}]}));
+    };
+  })()`)
+  await click('btnRoleMatch')
+  await page.waitFor(`${role}.querySelector('.tech-match-score')?.textContent.includes('50/100')`)
+  assert.match(await page.evaluate(`${role}.textContent`), /加分项.*待核对/s)
+  assert.doesNotMatch(await page.evaluate(`${role}.textContent`), /虚构开源项目/)
+  await wait(async () => (await usageReport()).operations.some(item => item.kind === 'role-match' && item.status === 'success'), 'role match usage')
+  await page.waitFor(`${panel}.getElementById('btnRoleMatch').textContent === '分析岗位匹配'`)
+  await click('btnRoleMatch')
+  await page.waitFor(`${panel}.defaultView.__roleRequests === 2`)
+  await writeJd('岗位职责：\n维护内容系统。')
+  await wait(async () => (await usageReport()).operations.some(item => item.kind === 'role-match' && item.status === 'cancelled'), 'obsolete role match cancellation')
+  assert.ok(await page.evaluate(`${role}.querySelector('.role-match-result').childElementCount === 0`))
+  checks.push('role match scores duties and requirements, separates bonuses, rejects fabricated quotes and discards responses after editing the JD')
   completed = true
 } catch (error) {
   if (page) await page.screenshot(resolve('build/panel-ui-failure.png')).catch(() => {})

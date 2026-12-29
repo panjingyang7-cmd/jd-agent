@@ -41,14 +41,17 @@
         <div class="workspace-page" id="composeView">
         <button class="setup-banner hidden" id="setupBanner" type="button">
           <span class="banner-dot"></span>
-          <span>先配置模型 API，才能生成打招呼</span>
+          <span>技术核对可直接使用，生成草稿需配置模型</span>
           <span class="banner-arrow">→</span>
         </button>
 
         <section class="card tech-match" id="technicalMatchCard" aria-labelledby="technicalMatchTitle">
           <div class="card-head">
             <h2 class="card-title" id="technicalMatchTitle">技术要求匹配度</h2>
-            <button class="link tech-match-retry" type="button" hidden>重新核对</button>
+            <div class="card-actions">
+              <button class="link tech-match-action" id="btnMatchExample" type="button">试用示例</button>
+              <button class="link tech-match-action tech-match-retry" type="button" hidden>重新核对</button>
+            </div>
           </div>
           <div class="tech-match-summary" role="status">
             <p class="tech-match-score"></p>
@@ -60,6 +63,7 @@
             <summary>查看要求与原文证据</summary>
             <div class="tech-match-items"></div>
           </details>
+          <button class="mini tech-match-copy" type="button" hidden>复制核对清单</button>
         </section>
 
         <section class="card" id="resumeCard"></section>
@@ -102,6 +106,16 @@
           </div>
         </section>
 
+        <section class="card role-match" id="roleMatchCard" aria-labelledby="roleMatchTitle">
+          <div class="card-head">
+            <h2 class="card-title" id="roleMatchTitle">JD 与简历匹配度</h2>
+            <button class="mini ghost" id="btnRoleMatch" type="button" disabled>分析岗位匹配</button>
+          </div>
+          <p class="section-hint">按岗位职责和任职要求打分。点击分析会把所用 JD 和简历内容发给已配置的模型。</p>
+          <p class="role-match-status" role="status"></p>
+          <div class="role-match-result"></div>
+        </section>
+
         <section class="card generation-card">
         <div class="card-head"><h2 class="card-title"><span class="step-number">03</span>生成偏好</h2></div>
         <div class="options">
@@ -116,9 +130,9 @@
           <div class="field variants">
             <label>数量</label>
             <div class="segmented small" id="variantGroup" role="group" aria-label="草稿数量">
-              <button type="button" data-count="1">1</button>
+              <button type="button" data-count="1" class="active">1</button>
               <button type="button" data-count="2">2</button>
-              <button type="button" data-count="3" class="active">3</button>
+              <button type="button" data-count="3">3</button>
             </div>
           </div>
         </div>
@@ -208,7 +222,7 @@
             <button class="mini" id="btnClearResume" type="button">清除简历</button>
           </div>
           <div class="data-row">
-            <span class="muted">最近 100 次生成与截图识别的模型用量</span>
+            <span class="muted">最近 100 次生成、岗位分析与截图识别的模型用量</span>
             <button class="mini" id="btnExportUsage" type="button">导出用量</button>
           </div>
           <div class="data-row">
@@ -217,11 +231,19 @@
           </div>
         </section>
 
-        <p class="version">JD 打招呼助手 v1.9.0 · 只生成文字，不会替你发送消息</p>
+        <p class="version">JD 打招呼助手 v1.10.0 · 只生成文字，不会替你发送消息</p>
       </main>
 
       <div class="toast hidden" id="toast"></div>
     </div>
+
+    <dialog id="matchExampleDialog" class="match-example" aria-labelledby="matchExampleTitle">
+      <div class="card-head">
+        <h2 id="matchExampleTitle">本地匹配示例</h2>
+        <form method="dialog"><button class="mini" autofocus>关闭</button></form>
+      </div>
+      <p>用虚构简历核对后端岗位的技术要求。无需 API，当前简历和岗位会保留。</p>
+    </dialog>
 
     <input type="file" id="fileResume" accept=".pdf,.docx,.txt,.md,.markdown" hidden />
     <input type="file" id="fileShot" accept="image/png,image/jpeg,image/webp" hidden />

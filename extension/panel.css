@@ -253,7 +253,8 @@ button.primary { height: 44px; background: #007f81; box-shadow: none; border-rad
 
 .tech-match { overflow-wrap: anywhere; }
 .tech-match .card-head { margin-bottom: 6px; }
-.tech-match-retry { min-height: 32px; flex-shrink: 0; }
+.tech-match-action { min-height: 32px; flex-shrink: 0; }
+.tech-match-copy { min-height: 32px; margin-top: 8px; }
 .tech-match-summary p { margin: 0; }
 .tech-match-summary p:empty { display: none; }
 .tech-match-score { font-size: 16px; font-weight: 700; line-height: 1.4; }
@@ -265,3 +266,18 @@ button.primary { height: 44px; background: #007f81; box-shadow: none; border-rad
 .tech-match-items details { border-top: 1px solid var(--line); }
 .tech-match-reason { margin: 4px 0; color: var(--sub); }
 .tech-match-quote { margin: 4px 0 8px; padding: 6px 8px; border-inline-start: 2px solid var(--line); background: var(--layer); white-space: pre-wrap; }
+.match-example { width: min(420px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 14px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--bg); color: var(--text); overflow: auto; }
+.match-example::backdrop { background: rgba(27, 36, 48, 0.42); }
+.match-example h2 { margin: 0; font-size: 15px; }
+.match-example > p { margin: 0 0 12px; color: var(--sub); }
+.match-example form button { min-height: 32px; }
+.role-match { overflow-wrap: anywhere; }
+.role-match .mini { min-height: 32px; }
+.role-match-status { margin: 6px 0; color: var(--sub); }
+.role-match-status:empty { display: none; }
+.role-match-result > p { margin: 6px 0; }
+.role-match-result details { border-top: 1px solid var(--line); padding: 6px 0; }
+.role-match-result summary { cursor: pointer; min-height: 32px; padding: 5px 0; }
+.role-match-result ul { margin: 0; padding-inline-start: 20px; }
+.role-match-result li { padding: 5px 0; }
+.role-match-result li p { margin: 2px 0; }

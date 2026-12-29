@@ -1,6 +1,7 @@
 /** 面板逻辑：简历、JD（文字 / 截图 / 页面读取）、生成、自检展示、复制与填入。 */
 
 import {
+  DEFAULT_SETTINGS,
   PRESETS,
   clearAll,
   clearResume,
@@ -20,6 +21,7 @@ import { clearSavedView, loadSavedView, saveView } from './src/core/viewStore.js
 import { clearUsageHistory, loadUsageReport, startUsage } from './src/core/usageStore.js'
 import { resolveCandidateName, checkCandidateIdentity } from './src/core/identity.js'
 import { mountTechnicalMatch } from './src/technicalMatchPanel.js'
+import { mountRoleMatch } from './src/roleMatchPanel.js'
 
 const $ = (id) => document.getElementById(id)
 const esc = (value) =>
@@ -32,7 +34,7 @@ const state = {
   jd: '',
   page: { title: '', company: '', isChat: false },
   style: '亲和真诚',
-  variants: 3,
+  variants: DEFAULT_SETTINGS.variants,
   results: [],
   busy: false,
   abort: null,
@@ -87,15 +89,53 @@ async function init() {
     /* 恢复失败不影响正常使用 */
   }
 
-  refreshTechnicalMatch = mountTechnicalMatch({
-    card: $('technicalMatchCard'),
-    getInput: () => ({
-      jd: state.page.technicalJd ?? state.jd,
-      resume: state.resume?.text || '',
-      pending: pageRouteNotice() || ((state.readPending || state.reading || !!state.readError) ? '请选择或核对当前职位' : ''),
-      truncated: !!state.page.readMeta && (typeof state.page.technicalJd !== 'string' || state.page.technicalJdTruncated === true),
-    }),
+  const matchCard = $('technicalMatchCard')
+  const exampleDialog = $('matchExampleDialog')
+  const exampleCard = matchCard.cloneNode(true)
+  exampleCard.removeAttribute('id')
+  exampleCard.removeAttribute('aria-labelledby')
+  exampleCard.querySelector('#technicalMatchTitle').removeAttribute('id')
+  exampleCard.querySelector('#btnMatchExample').remove()
+  exampleCard.querySelector('.tech-match-copy').remove()
+  $('btnMatchExample').addEventListener('click', () => {
+    if (!exampleCard.isConnected) {
+      exampleDialog.append(exampleCard)
+      mountTechnicalMatch({
+        card: exampleCard,
+        keywordOnly: true,
+        getInput: () => ({
+          jd: '任职要求：\n熟悉 Python。\n必须有 Java 项目经验。\n加分项：\n熟悉 Docker。',
+          resume: '## 技能\n技能：Python、Docker\n## 项目经历\n### 社区活动预约服务\n- 本人使用 Python 和 FastAPI 实现预约接口。',
+        }),
+      })
+    }
+    exampleDialog.showModal()
   })
+  exampleDialog.addEventListener('close', () => $('btnMatchExample').focus())
+  const getMatchInput = () => ({
+    jd: state.page.technicalJd ?? state.jd,
+    resume: state.resume?.text || '',
+    pending: pageRouteNotice() || ((state.readPending || state.reading || !!state.readError) ? '请选择或核对当前职位' : ''),
+    truncated: !!state.page.readMeta && (typeof state.page.technicalJd !== 'string' || state.page.technicalJdTruncated === true),
+  })
+  const refreshTechnical = mountTechnicalMatch({
+    card: matchCard,
+    onCopy: async (text) => {
+      const ok = await copyText(text)
+      toast(ok ? '已复制核对清单' : '复制失败，请重试', ok ? '' : 'error')
+    },
+    getInput: getMatchInput,
+  })
+  const refreshRole = mountRoleMatch({
+    card: $('roleMatchCard'),
+    getInput: getMatchInput,
+    getSettings: () => isModelConfigured() ? state.settings : null,
+    requestPermission: requestOriginPermission,
+  })
+  refreshTechnicalMatch = () => {
+    refreshTechnical()
+    refreshRole()
+  }
   onResumeChange(async () => {
     const resume = await loadResume()
     if (resume?.text === state.resume?.text && resume?.fileName === state.resume?.fileName) return
@@ -107,7 +147,7 @@ async function init() {
 
   state.lastSavedJd = state.jd
   state.style = state.settings.style || '亲和真诚'
-  state.variants = Number(state.settings.variants) || 3
+  state.variants = Number(state.settings.variants) || DEFAULT_SETTINGS.variants
 
   renderResume()
   renderJd()
@@ -193,10 +233,13 @@ function updateDraftCount() {
   $('draftCount').textContent = state.busy ? '…' : String(state.results.length)
 }
 
+function isModelConfigured() {
+  const { baseURL, model, apiKey } = state.settings
+  return !!(baseURL && model && (apiKey || isLocalBase(baseURL)))
+}
+
 function updateSetupBanner() {
-  const local = isLocalBase(state.settings.baseURL)
-  const missing = !state.settings.baseURL || !state.settings.model || (!state.settings.apiKey && !local)
-  $('setupBanner').classList.toggle('hidden', !missing)
+  $('setupBanner').classList.toggle('hidden', isModelConfigured())
 }
 
 /** 本机接口（Ollama / LM Studio 等）通常不需要 Key。 */
@@ -932,7 +975,7 @@ async function onGenerate() {
   }
   if (state.reading) return
 
-  if (!state.settings.baseURL || !state.settings.model || (!state.settings.apiKey && !isLocalBase(state.settings.baseURL))) {
+  if (!isModelConfigured()) {
     toast('先配置模型 API，再生成打招呼', 'error')
     openSettings()
     return
@@ -1382,6 +1425,7 @@ function bind() {
   })
 
   document.addEventListener('paste', async (event) => {
+    if ($('matchExampleDialog').open) return
     const items = event.clipboardData && event.clipboardData.items
     if (!items) return
     for (const item of items) {
@@ -1470,6 +1514,8 @@ function bind() {
     await clearSavedView({ all: true })
     const clearedUsage = await clearUsageHistory().then(() => true, () => false)
     state.settings = await loadSettings()
+    state.style = state.settings.style
+    state.variants = state.settings.variants
     state.resume = null
     state.jd = ''
     state.results = []
@@ -1487,7 +1533,7 @@ function bind() {
   })
 
   document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape') return
+    if (event.key !== 'Escape' || $('matchExampleDialog').open) return
     if (!$('viewSettings').classList.contains('hidden')) {
       closeSettings()
     } else {

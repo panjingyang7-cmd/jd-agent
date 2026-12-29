@@ -10,6 +10,8 @@ Polishing one message is straightforward. Repeating the surrounding work across 
 
 Chrome / Edge extension · Bring your own OpenAI-compatible endpoint · No backend deployment · MIT
 
+**Score a job description against your resume.** Review a 0–100 evidence coverage score for responsibilities and requirements, with gaps and resume excerpts. The score uses your configured model. The built-in technical matching example uses fictional data and works without an API key.
+
 ![Actual Edge extension with a real job and existing real drafts; identifying details redacted](docs/assets/live/2026-12-08/overview.png)
 
 *Captured on 2026-12-08 in Edge, extension v1.5.0. This collage shows two interface states with existing real inputs and drafts. Screenshots were cropped and privacy-redacted; UI and output text were not rewritten. [Provenance and case review](docs/REAL_USAGE.md).*
@@ -51,8 +53,8 @@ These are different kinds of evidence. No independent user blind review or recru
 
 1. Download the extension ZIP from the [latest release](https://github.com/panjingyang7-cmd/jd-agent/releases/latest) and extract it to a stable folder.
 2. Open `chrome://extensions` or `edge://extensions`, enable Developer mode, then load the folder directly containing `manifest.json`.
-3. Refresh a BOSS Zhipin page, open JD, and configure your endpoint, API key and text model.
-4. Add your resume and one JD. Start with one draft, review it, then copy or fill it.
+3. Refresh a BOSS Zhipin page and open JD. Select **试用示例** to try an example, or load your own resume and job description to check requirements locally.
+4. To generate a greeting, configure your endpoint, API key and text model. New setups start with one draft.
 
 Chrome / Edge 116+ required. Distribution currently uses Developer mode; the extension is not in browser stores. Screenshot transcription needs an image-capable model. [Full guide](docs/INSTALL.md) · [Extension manual](extension/README.md) · [DSH plugin](jd-agent/README.md)
 
